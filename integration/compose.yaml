@@ -1,0 +1,89 @@
+name: logarys-integration
+services:
+  nats:
+    image: nats:2.11-alpine
+    command: ["-js","-m","8222","-sd","/data"]
+    volumes: ["nats-data:/data"]
+    ports: ["127.0.0.1:18322:8222"]
+    healthcheck:
+      test: ["CMD-SHELL","wget -qO- http://127.0.0.1:8222/healthz >/dev/null"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  mongodb:
+    image: mongo:7
+    volumes: ["mongo-data:/data/db"]
+    healthcheck:
+      test: ["CMD","mongosh","--quiet","--eval","db.adminCommand('ping').ok"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+  storage-manager:
+    image: logarys-integration/storage-manager:local
+    build: ./src/logarys-storage-manager
+    environment:
+      APP_PORT: "3000"
+      MONGODB_URI: mongodb://mongodb:27017
+      MONGODB_DATABASE: logarys
+      NATS_URL: nats://nats:4222
+      NATS_STREAM: LOGS
+      NATS_SUBJECTS: logs.>
+      INGESTION_ENABLED: "true"
+      API_TOKEN: ${API_TOKEN}
+    depends_on:
+      mongodb: {condition: service_healthy}
+      nats: {condition: service_healthy}
+    ports: ["127.0.0.1:18301:3000"]
+  ingestor:
+    image: logarys-integration/ingestor:local
+    build: ./src/logarys-ingestor
+    environment:
+      APP_HOST: 0.0.0.0
+      APP_PORT: "3000"
+      NATS_URL: nats://nats:4222
+      NATS_STREAM: LOGS
+      NATS_SUBJECTS: logs.>
+      STORAGE_MANAGER_URL: http://storage-manager:3000
+      STORAGE_MANAGER_API_TOKEN: ${API_TOKEN}
+      INGESTOR_API_TOKEN: ${INGESTOR_TOKEN}
+      PIPELINE_CONFIG_REFRESH_MS: "500"
+      CONF_FILE: /conf/pipelines.json
+      CONF_PIPELINES_DIR: /conf/pipelines.d
+    depends_on:
+      nats: {condition: service_healthy}
+      storage-manager: {condition: service_started}
+    volumes: ["./conf:/conf"]
+    ports: ["127.0.0.1:18300:3000"]
+  console-manager:
+    image: logarys-integration/console-manager:local
+    build: ./src/logarys-console-manager
+    environment:
+      APP_HOST: 0.0.0.0
+      APP_PORT: "3000"
+      MONGODB_URI: mongodb://mongodb:27017
+      MONGODB_DATABASE: logarys
+      NATS_URL: nats://nats:4222
+      STORAGE_MANAGER_URL: http://storage-manager:3000
+      STORAGE_MANAGER_API_TOKEN: ${API_TOKEN}
+      INGESTOR_URL: http://ingestor:3000
+      INGESTOR_API_TOKEN: ${INGESTOR_TOKEN}
+      JWT_SECRET: ${JWT_SECRET}
+      ADMIN_INIT_ENABLED: "true"
+      ADMIN_EMAIL: audit@logarys.local
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      ADMIN_NAME: Audit
+    depends_on:
+      mongodb: {condition: service_healthy}
+      nats: {condition: service_healthy}
+    ports: ["127.0.0.1:18302:3000"]
+  ui:
+    image: logarys-integration/ui:local
+    build: ./src/ui
+    environment:
+      PUBLIC_CONSOLE_API_URL: http://127.0.0.1:18302
+    depends_on:
+      console-manager: {condition: service_started}
+    ports: ["127.0.0.1:18380:4173"]
+volumes:
+  nats-data:
+  mongo-data:

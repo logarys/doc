@@ -1,0 +1,16 @@
+exec(open('integration.py').read().split("s,a=status('Admin login'")[0])
+s,b=call(C,'/auth/login','POST',{'email':'audit@logarys.local','password':env['ADMIN_PASSWORD']})
+jwt=b['accessToken']
+s,b=call(S,'/pipelines','POST',pipeline('loki'),token=env['API_TOKEN'])
+record('Storage accepts Loki schema',s in (200,201),'HTTP '+str(s)+' '+str(b.get('message',''))[:180])
+s,b=call(C,'/pipelines','POST',pipeline('raw'),token=jwt)
+record('Console accepts UI schema',s in (200,201),'HTTP '+str(s)+' '+str(b.get('message',''))[:180])
+status('Metrics protected',call(S,'/metrics'),[401,403])
+status('Metrics authenticated',call(S,'/metrics',token=env['API_TOKEN']),[200])
+s,b=call(C,'/query/convert','POST',{'query':'unknownField==abc'},token=jwt)
+record('Reject unknown RSQL field',s in (400,422),'HTTP '+str(s))
+s,b=call(S,'/storage/collections',token=env['API_TOKEN'])
+record('Collection registry',s==200,'HTTP '+str(s))
+json.dump(rows,open('results/contracts.json','w'),indent=2)
+
+raise SystemExit(0 if all(r["passed"] for r in rows) else 1)

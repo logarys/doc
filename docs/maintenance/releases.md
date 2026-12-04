@@ -144,3 +144,19 @@ kubectl --kubeconfig=/home/seb/.kube/prod-1.yml \
 ```
 
 If the issuer is missing, restore the same cluster-level issuer used by Small Project rather than creating a Logarys-specific issuer in the application repository.
+
+## Release integrity and integration tests
+
+Application versions are based on the highest stable Git tag and package version.
+Run `bin/release --version current --dry-run` to inspect a prepared version or
+use patch, minor, or major for a new version. Release only from a clean,
+synchronized main branch. The version commit precedes the image build and Git
+tag; image labels identify the same revision and version. Existing stable tags
+are immutable. A registry or Git push error stops the release. Never force-push
+a tag to repair a partial release.
+
+The integration workflow builds the four application repositories from source
+and tests the real MongoDB/NATS/HTTP chain, including browser searches and
+recovery after storage-manager interruption. Locally run
+`integration/run.sh` from the documentation repository with Docker, Node.js,
+Python 3 and Git available. Set LOGARYS_REF to test a coordinated branch.

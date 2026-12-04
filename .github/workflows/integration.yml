@@ -1,0 +1,34 @@
+name: Ecosystem integration
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      service_ref:
+        description: Common branch of the four application repositories
+        default: main
+        type: string
+  schedule:
+    - cron: '35 3 * * 1'
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build and verify the ecosystem
+        env:
+          LOGARYS_REF: ${{ inputs.service_ref || (github.ref_name == 'fix/integration-contracts' && 'fix/integration-contracts') || 'main' }}
+          LOGARYS_RESULTS_DIR: ${{ runner.temp }}/logarys-results
+        run: integration/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-results
+          path: ${{ runner.temp }}/logarys-results
+          if-no-files-found: ignore
