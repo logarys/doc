@@ -23,7 +23,7 @@ mkdir -p src results
 # Match the documented build contexts. LOGARYS_REF can select a common branch for development.
 declare -A revisions=(
   [logarys-console-manager]=ea252a326b12e1d4159f429ca2770bc5f06bae82
-  [logarys-storage-manager]=6df1a7f2111afff0bf2720362d9ceedade7a4478
+  [logarys-storage-manager]=5d3e731e4a08c0d24ff2e259020d752bff7360ff
   [logarys-ingestor]=f83c061cb4bc0bc41e7d35410fceb654e330ad75
   [ui]=30afdc889164029b216af8f043c46d3348c1ba0c
 )

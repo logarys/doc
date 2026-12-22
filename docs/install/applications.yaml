@@ -13,7 +13,7 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: storage-manager
-          image: registry.example.com/logarys/storage-manager:6df1a7f
+          image: registry.example.com/logarys/storage-manager:5d3e731
           securityContext:
             runAsNonRoot: true
             runAsUser: 1000

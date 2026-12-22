@@ -18,9 +18,9 @@ The [Compose example](docker-compose.md#which-versions-are-used) uses these same
 
 ```bash
 REGISTRY=registry.example.com/logarys
-docker build -t "$REGISTRY/storage-manager:6df1a7f" \
-  'https://github.com/logarys/logarys-storage-manager.git#6df1a7f2111afff0bf2720362d9ceedade7a4478'
-docker push "$REGISTRY/storage-manager:6df1a7f"
+docker build -t "$REGISTRY/storage-manager:5d3e731" \
+  'https://github.com/logarys/logarys-storage-manager.git#5d3e731e4a08c0d24ff2e259020d752bff7360ff'
+docker push "$REGISTRY/storage-manager:5d3e731"
 docker build -t "$REGISTRY/ingestor:f83c061" \
   'https://github.com/logarys/logarys-ingestor.git#f83c061cb4bc0bc41e7d35410fceb654e330ad75'
 docker push "$REGISTRY/ingestor:f83c061"

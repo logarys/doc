@@ -1,6 +1,9 @@
 # Upgrade an existing installation
 
-Use this checklist when moving from an older release to the coordinated UI, Console Manager, Ingestor and Storage Manager changes. The coordinated versions are Storage Manager 0.3.1, Ingestor 0.4.1, Console Manager 0.5.1 and UI 0.9.6. Build the [matching commits](../install/docker-compose.md#which-versions-are-used) from the same documentation revision. Pin their image digests together. A moving tag can select an incompatible API or UI.
+Use Storage Manager 0.3.2 with Ingestor 0.4.1, Console Manager 0.5.1 and UI 0.9.6. Build the [matching commits or use the published images](../install/docker-compose.md#which-versions-are-used). Pin all four image digests together. A moving tag can select an incompatible API or UI.
+
+!!! note "Upgrading only Storage Manager from 0.3.1"
+    [Storage Manager 0.3.2](https://github.com/logarys/logarys-storage-manager/releases/tag/0.3.2) fixes HTTP 400 errors when updating, disabling or enabling a pipeline created in Console Manager. This patch needs no additional database migration. In a test environment, create a pipeline in the console, update its runtime settings through Storage Manager, then disable and re-enable it. Check that the console still shows its original name and that the original ingestion token still works.
 
 ## Prepare a restore point
 

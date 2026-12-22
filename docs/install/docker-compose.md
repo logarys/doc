@@ -20,14 +20,14 @@ For a preview branch, copy `docs/install/compose.yaml` from the same [documentat
 
 The file builds four application images from fixed Git commits and pulls `mongo:7` and `nats:2.11-alpine`. The first build needs internet access to GitHub, Docker Hub and the package registries.
 
-| Component | Source used here | Required behavior |
-|---|---|---|
-| UI | [30afdc8](https://github.com/logarys/ui/commit/30afdc889164029b216af8f043c46d3348c1ba0c) | Cookie sessions, pipeline assignments and paged search. |
-| Console Manager | [ea252a3](https://github.com/logarys/logarys-console-manager/commit/ea252a326b12e1d4159f429ca2770bc5f06bae82) | Revocable sessions and pipeline-scoped searches and reports. |
-| Storage Manager | [6df1a7f](https://github.com/logarys/logarys-storage-manager/commit/6df1a7f2111afff0bf2720362d9ceedade7a4478) | Replay checks, partition indexes and readiness probes. |
-| Ingestor | [f83c061](https://github.com/logarys/logarys-ingestor/commit/f83c061cb4bc0bc41e7d35410fceb654e330ad75) | Event identity, redaction and bounded configuration age. |
+| Component | Release and image digest | Source used here | Required behavior |
+|---|---|---|---|
+| UI | [0.9.6](https://github.com/logarys/ui/releases/tag/0.9.6) | [30afdc8](https://github.com/logarys/ui/commit/30afdc889164029b216af8f043c46d3348c1ba0c) | Cookie sessions, pipeline assignments and paged search. |
+| Console Manager | [0.5.1](https://github.com/logarys/logarys-console-manager/releases/tag/0.5.1) | [ea252a3](https://github.com/logarys/logarys-console-manager/commit/ea252a326b12e1d4159f429ca2770bc5f06bae82) | Revocable sessions and pipeline-scoped searches and reports. |
+| Storage Manager | [0.3.2](https://github.com/logarys/logarys-storage-manager/releases/tag/0.3.2) | [5d3e731](https://github.com/logarys/logarys-storage-manager/commit/5d3e731e4a08c0d24ff2e259020d752bff7360ff) | Replay checks, readiness probes and updates that preserve Console pipeline metadata. |
+| Ingestor | [0.4.1](https://github.com/logarys/logarys-ingestor/releases/tag/0.4.1) | [f83c061](https://github.com/logarys/logarys-ingestor/commit/f83c061cb4bc0bc41e7d35410fceb654e330ad75) | Event identity, redaction and bounded configuration age. |
 
-The examples throughout this site target these revisions. The four `logarys/*:latest` tags on Docker Hub move independently. Verify all four components together before substituting published images.
+The installation examples and integration tests use these commits. To use published images, copy the full `logarys/<service>:<version>@sha256:…` reference from each linked release and verify all four components together. The four `latest` tags on Docker Hub move independently.
 
 ## 2. Generate local credentials
 

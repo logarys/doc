@@ -19,7 +19,7 @@ services:
       retries: 20
 
   storage-manager:
-    build: https://github.com/logarys/logarys-storage-manager.git#6df1a7f2111afff0bf2720362d9ceedade7a4478
+    build: https://github.com/logarys/logarys-storage-manager.git#5d3e731e4a08c0d24ff2e259020d752bff7360ff
     environment:
       APP_PORT: "3000"
       MONGODB_URI: mongodb://mongodb:27017
