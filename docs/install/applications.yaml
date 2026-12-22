@@ -1,0 +1,208 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storage-manager
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: storage-manager}
+  template:
+    metadata:
+      labels: {app: storage-manager}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: storage-manager
+          image: registry.example.com/logarys/storage-manager:c45b99d
+          ports:
+            - {name: http, containerPort: 3000}
+          readinessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 5
+          env:
+            - name: MONGODB_URI
+              valueFrom:
+                secretKeyRef:
+                  name: logarys-data
+                  key: MONGODB_URI
+            - name: MONGODB_DATABASE
+              value: "logarys"
+            - name: NATS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: logarys-data
+                  key: NATS_URL
+            - name: NATS_STREAM
+              value: "LOGS"
+            - name: NATS_SUBJECTS
+              value: "logs.>"
+            - name: INGESTION_ENABLED
+              value: "true"
+            - name: API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: logarys-storage
+                  key: API_TOKEN
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: storage-manager
+spec:
+  selector: {app: storage-manager}
+  ports:
+    - {name: http, port: 3000, targetPort: http}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ingestor
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: ingestor}
+  template:
+    metadata:
+      labels: {app: ingestor}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: ingestor
+          image: registry.example.com/logarys/ingestor:bf5cb13
+          ports:
+            - {name: http, containerPort: 3000}
+          readinessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 5
+          env:
+            - name: NATS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: logarys-data
+                  key: NATS_URL
+            - name: NATS_STREAM
+              value: "LOGS"
+            - name: NATS_SUBJECTS
+              value: "logs.>"
+            - name: STORAGE_MANAGER_URL
+              value: "http://storage-manager:3000"
+            - name: STORAGE_MANAGER_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: logarys-storage
+                  key: API_TOKEN
+            - name: INGESTOR_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: logarys-ingestor
+                  key: INGESTOR_API_TOKEN
+            - name: PIPELINE_CONFIG_REFRESH_MS
+              value: "5000"
+            - name: CONF_FILE
+              value: "/conf/pipelines.json"
+            - name: CONF_PIPELINES_DIR
+              value: "/conf/pipelines.d"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ingestor
+spec:
+  selector: {app: ingestor}
+  ports:
+    - {name: http, port: 3000, targetPort: http}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: console-manager
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: console-manager}
+  template:
+    metadata:
+      labels: {app: console-manager}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: console-manager
+          image: registry.example.com/logarys/console-manager:5befdfe
+          ports:
+            - {name: http, containerPort: 3000}
+          readinessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 5
+          env:
+            - name: NATS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: logarys-data
+                  key: NATS_URL
+            - name: MONGODB_URI
+              valueFrom:
+                secretKeyRef:
+                  name: logarys-data
+                  key: MONGODB_URI
+            - name: MONGODB_DATABASE
+              value: "logarys"
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: logarys-console
+                  key: JWT_SECRET
+            - name: ADMIN_INIT_ENABLED
+              value: "true"
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: logarys-bootstrap
+                  key: ADMIN_PASSWORD
+            - name: ADMIN_EMAIL
+              valueFrom:
+                secretKeyRef:
+                  name: logarys-bootstrap
+                  key: ADMIN_EMAIL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: console-manager
+spec:
+  selector: {app: console-manager}
+  ports:
+    - {name: http, port: 3000, targetPort: http}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ui
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: ui}
+  template:
+    metadata:
+      labels: {app: ui}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: ui
+          image: registry.example.com/logarys/ui:7f09ec2
+          ports:
+            - {name: http, containerPort: 4173}
+          readinessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 5
+          env:
+            - name: PUBLIC_CONSOLE_API_URL
+              value: "http://127.0.0.1:3002"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ui
+spec:
+  selector: {app: ui}
+  ports:
+    - {name: http, port: 4173, targetPort: http}

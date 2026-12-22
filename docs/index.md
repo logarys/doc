@@ -2,17 +2,17 @@
 title: Home
 hide:
   - toc
+  - navigation
 ---
 
 <div class="logarys-hero">
   <div class="logarys-hero__content">
-    <span class="logarys-kicker">Realtime observability platform</span>
-    <h1><span>Logs made operational.</span></h1>
-    <p>Logarys provides a modular path from log ingestion to durable storage, structured queries, pipeline administration, and production operations.</p>
+    <span class="logarys-kicker">Logarys</span>
+    <h1><span>Collect and search logs.</span></h1>
+    <p>Send logs over HTTP, normalize them with a pipeline and search the results in MongoDB using the web console or API.</p>
     <div class="logarys-actions">
       <a class="logarys-button primary" href="install/docker-compose/">Start with Docker Compose</a>
-      <a class="logarys-button" href="architecture/overview/">Explore the architecture</a>
-      <a class="logarys-button" href="https://hub.docker.com/repositories/logarys">View Docker images</a>
+      <a class="logarys-button" href="install/first-log/">Send your first log</a>
     </div>
   </div>
   <div class="logarys-hero__visual" aria-hidden="true">
@@ -23,32 +23,32 @@ hide:
 
 <div class="logarys-section-intro">
   <div>
-    <span class="logarys-pill">Platform model</span>
-    <h2>One focused service for every operational responsibility</h2>
+    <span class="logarys-pill">How it works</span>
+    <h2>From a log line to a search result</h2>
   </div>
-  <p>Logarys separates ingestion, transport, persistence, querying, and administration. This keeps each component easier to scale, secure, replace, and operate independently.</p>
+  <p>The Ingestor accepts events while Storage Manager writes them in batches. The console lets you search stored events and manage the pipelines that process new ones.</p>
 </div>
 
 <div class="logarys-grid">
   <div class="logarys-card">
     <span class="logarys-card__index">01</span>
-    <h3>Ingest consistently</h3>
-    <p>Receive logs through HTTP or internal endpoints, then normalize heterogeneous payloads before publication.</p>
+    <h3>Send events</h3>
+    <p>Use raw text, a regular expression, JSON or a Loki push payload.</p>
   </div>
   <div class="logarys-card">
     <span class="logarys-card__index">02</span>
-    <h3>Control pipelines</h3>
-    <p>Configure parsing, transformation, routing, security, publication, indexing, and retention behavior.</p>
+    <h3>Define a pipeline</h3>
+    <p>Choose a source, parser, authentication method and JetStream subject.</p>
   </div>
   <div class="logarys-card">
     <span class="logarys-card__index">03</span>
-    <h3>Query operational data</h3>
-    <p>Search stored events through a dedicated API using expressive RSQL-style filters.</p>
+    <h3>Investigate errors</h3>
+    <p>Search by message, pipeline or time range. Combine conditions with RSQL.</p>
   </div>
   <div class="logarys-card">
     <span class="logarys-card__index">04</span>
-    <h3>Administer safely</h3>
-    <p>Manage users, pipelines, permissions, and global configuration from the Logarys console.</p>
+    <h3>Manage access</h3>
+    <p>Create users, assign administrator privileges and disable accounts.</p>
   </div>
 </div>
 
@@ -57,9 +57,9 @@ hide:
 <div class="logarys-flow" aria-label="Log processing flow">
   <div class="logarys-flow__item"><strong>Applications</strong><span>Emit events</span></div>
   <div class="logarys-flow__item"><strong>Ingestor</strong><span>Parse and normalize</span></div>
-  <div class="logarys-flow__item"><strong>JetStream</strong><span>Transport durably</span></div>
-  <div class="logarys-flow__item"><strong>Storage Manager</strong><span>Persist records</span></div>
-  <div class="logarys-flow__item"><strong>Console</strong><span>Query and operate</span></div>
+  <div class="logarys-flow__item"><strong>JetStream</strong><span>Buffer events</span></div>
+  <div class="logarys-flow__item"><strong>Storage Manager</strong><span>Write to MongoDB</span></div>
+  <div class="logarys-flow__item"><strong>Console</strong><span>Search logs</span></div>
 </div>
 
 ## Choose your path
@@ -73,23 +73,23 @@ hide:
   <a class="logarys-path" href="install/kubernetes/">
     <small>Scale</small>
     <strong>Deploy on Kubernetes</strong>
-    <span>Prepare a resilient production deployment with independent service scaling.</span>
+    <span>Connect four application services to MongoDB and NATS JetStream.</span>
   </a>
   <a class="logarys-path" href="pipelines/configuration/">
     <small>Configure</small>
     <strong>Define a pipeline</strong>
-    <span>Review every supported parser, mapping, publication, and security parameter.</span>
+    <span>See parser settings, authentication options and example payloads.</span>
   </a>
 </div>
 
-## Deployment options
+## Working with an existing installation
 
-Logarys supports two primary deployment models:
-
-- **Docker Compose** for mono-server, development, evaluation, and small-to-medium installations.
-- **Kubernetes** for scalable, resilient, and independently operated production services.
+- [Set up user accounts and check permissions](security/user-management.md)
+- [Search logs and read reports](query/console.md) or [look up RSQL operators](query/rsql.md)
+- [Check ingestion, indexes and retention](maintenance/best-practices.md)
+- [Compare the application versions used in this guide](install/docker-compose.md#which-versions-are-used)
 
 <div class="logarys-link-panel">
-  <p><strong>Need the complete system view?</strong>See how the UI, Console Manager, Ingestor, Storage Manager, NATS JetStream, and MongoDB cooperate.</p>
-  <a class="logarys-button" href="architecture/containers/">Review all components</a>
+  <p><strong>How do the services communicate?</strong> Trace a log from its HTTP request to MongoDB and see how pipeline changes reach each Ingestor.</p>
+  <a class="logarys-button" href="architecture/overview/">Explore the architecture</a>
 </div>

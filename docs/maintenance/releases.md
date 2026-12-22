@@ -1,162 +1,55 @@
-# Releases and Kubernetes deployment
+# Release the documentation website
 
-Logarys documentation uses the same Harbor, Helm, APISIX, cert-manager, and rollout process as the Small Project website. Stable Git tags remain the version source.
+These instructions are for maintainers of [logarys/doc](https://github.com/logarys/doc). To install the application, use the [Compose](../install/docker-compose.md) or [Kubernetes](../install/kubernetes.md) guide. Application images and the documentation site have separate version numbers.
 
-## Configuration file
-
-`bin/release` and `bin/deploy` load the project-root `.env` automatically. `.env.example` contains the same initialized defaults.
-
-```dotenv
-# Harbor
-HARBOR_REGISTRY=containers.locafire.shop
-HARBOR_PROJECT=small-project
-HARBOR_REPOSITORY=logarys-docs
-HARBOR_USERNAME=
-HARBOR_PASSWORD=
-HARBOR_EMAIL=sebastien.kus@gmail.com
-HARBOR_LOGIN=true
-HARBOR_PUSH_LATEST=true
-
-# Kubernetes and Helm
-KUBE_CONFIG=/home/seb/.kube/prod-1.yml
-KUBE_CONTEXT=
-KUBE_NAMESPACE=logarys
-HELM_RELEASE=logarys-documentation
-HELM_CHART=deploy/helm/logarys-documentation
-HELM_TIMEOUT=10m
-HELM_ATOMIC=true
-HELM_CREATE_NAMESPACE=true
-
-# APISIX and cert-manager
-DEPLOY_HOST=docs.logarys.dev
-DEPLOY_APISIX_INGRESS_CLASS=apisix
-DEPLOY_APISIX_ROUTE_NAME=logarys-documentation
-DEPLOY_APISIX_TLS_NAME=logarys-documentation-tls
-DEPLOY_CERTIFICATE_NAME=logarys-documentation
-DEPLOY_CERTIFICATE_SECRET=logarys-documentation-tls
-DEPLOY_CERTIFICATE_ISSUER=letsencrypt-prod
-DEPLOY_CERTIFICATE_ISSUER_KIND=ClusterIssuer
-```
-
-The deployment requires the existing `ClusterIssuer/letsencrypt-prod`. It deliberately does not create or update cluster-scoped certificate issuers.
-
-## Release commands
-
-Choose one semantic increment:
+## Check the live revision
 
 ```bash
-bin/release --patch
-bin/release --minor
-bin/release --major
+curl -fsS https://docs.logarys.dev/healthz
+curl -fsS https://docs.logarys.dev/version.json
 ```
 
-The latest stable `x.y.z` or `vx.y.z` Git tag is used as the source version. Pre-release tags are ignored. Without a stable tag, the initial release is `0.1.0`.
+`/healthz` returns `ok`. Compare the `version` and `revision` in `/version.json` with the documentation tag and Git commit you expect. `builtAt` is the image build time in UTC. The [GitHub workflow](https://github.com/logarys/doc/blob/main/.github/workflows/integration.yml) tests the application stack. Publishing changes to the main branch alone leaves the running website unchanged.
 
-The script performs these operations:
+## Prepare a documentation release
 
-1. load and validate `.env`;
-2. require a clean Git worktree;
-3. detect the Git remote and fetch tags;
-4. calculate the next stable version;
-5. lint the Helm chart;
-6. log in to Harbor when `HARBOR_LOGIN=true`;
-7. build and push the immutable image and optional `latest` tag;
-8. deploy the image with `bin/deploy`;
-9. create and push the Git tag only after deployment succeeds.
+Work from a clean checkout of the intended revision. Build the site with `docker compose run --rm docs build --strict --clean`. Check the [contribution guide](../contributing.md) for application tests.
 
-This ordering prevents a failed Kubernetes deployment from consuming a Git release number.
+Create a private `.env` from the repository's `.env.example` if needed. You can point `ENV_FILE` to another trusted file. Both scripts **source this file as shell code**. Review it before use, restrict its permissions and keep secrets out of Git.
 
-Use a dry run to inspect the actions:
+| Settings | Check before running |
+|---|---|
+| `APP_NAME`, `PUBLIC_SITE_URL`, `DOCKERFILE`, `DOCKER_BUILD_CONTEXT`, `DOCKER_PLATFORM` | Verify the website, build context and target architecture. |
+| `HARBOR_REGISTRY`, `HARBOR_PROJECT`, `HARBOR_REPOSITORY` | Confirm the destination for the documentation image. |
+| `HARBOR_LOGIN`, `HARBOR_USERNAME`, `HARBOR_PASSWORD`, `HARBOR_EMAIL` | Use scoped registry credentials. Creating a pull secret also requires credentials and an email. |
+| `KUBE_CONFIG`, `KUBE_CONTEXT`, `KUBE_NAMESPACE`, `HELM_RELEASE` | Verify the target cluster, namespace and documentation release. |
+| `HELM_CHART`, `HELM_TIMEOUT`, `HELM_ATOMIC` | The website uses `deploy/helm/logarys-documentation`. Keep atomic upgrade enabled for rollback on Helm failure. |
+| `DEPLOY_HOST`, `DEPLOY_APISIX_INGRESS_CLASS`, `DEPLOY_CERTIFICATE_ISSUER`, `DEPLOY_CERTIFICATE_ISSUER_KIND` | Verify DNS, APISIX resources and the existing issuer. The chart does not provision the issuer. |
+
+Review the remaining `DEPLOY_*` settings in `.env.example`, particularly replica count, rollout strategy, image pull secrets and certificate checks. Confirm the APISIX Route and TLS CRDs, the ingress class and, when certificate management is enabled, the cert-manager Certificate CRD and issuer readiness.
+
+## Preview and publish
+
+Fetch tags, then preview the next documentation patch. The dry run uses **local** tags. It checks the configuration and working tree, and prints planned actions without pushing an image or deploying.
 
 ```bash
-bin/release --minor --dry-run
+git fetch --tags origin
+bin/release --patch --dry-run
 ```
 
-Skip the mutable image tag or deployment when required:
+The script selects the highest stable `x.y.z` or `vx.y.z` Git tag, ignoring prereleases. The initial version is `0.1.0`. Choose exactly one increment, `--patch`, `--minor` or `--major`. To publish an approved patch, run `bin/release --patch`.
 
-```bash
-bin/release --patch --skip-latest
-bin/release --patch --skip-deploy
-```
+1. The script lints the chart, checks the worktree and refreshes tags.
+2. It builds and pushes the versioned Harbor image. `--skip-latest` suppresses the optional mutable tag.
+3. By default it runs `bin/deploy`, which validates cluster prerequisites, optionally prepares the namespace and pull secret, renders the chart, then runs Helm with `--wait`.
+4. It checks the rollout, route and TLS resources and any configured certificate, HTTPS and redirect checks.
+5. On success it creates and pushes the annotated Git tag.
 
-## Harbor image
+!!! warning "Partial releases"
+    `--skip-deploy` still pushes the image and Git tag. A failed deployment can leave an image in Harbor. A failed tag push can leave a new website running. Compare Git, the registry and `/version.json` before retrying. Never overwrite an existing stable tag.
 
-The image repository is always:
+To redeploy an existing image, run `bin/deploy VERSION` with the published numeric tag in place of `VERSION`. Recheck `/healthz`, `/version.json`, a changed page and the HTTP-to-HTTPS redirect after deployment.
 
-```txt
-HARBOR_REGISTRY/HARBOR_PROJECT/HARBOR_REPOSITORY
-```
+## Application repositories
 
-With the default values:
-
-```txt
-containers.locafire.shop/small-project/logarys-docs
-```
-
-The image exposes port `8080` and provides `/healthz` and `/version.json`.
-
-## Deployment process
-
-The chart is located at:
-
-```txt
-deploy/helm/logarys-documentation
-```
-
-Deploy an existing image version with:
-
-```bash
-bin/deploy 0.2.1
-```
-
-The deployment script follows the Small Project process without custom TLS bootstrap logic:
-
-1. check `apisixroutes.apisix.apache.org` and `apisixtlses.apisix.apache.org`;
-2. check `certificates.cert-manager.io` when certificate management is enabled;
-3. check `IngressClass/apisix`;
-4. check and wait for `ClusterIssuer/letsencrypt-prod`;
-5. create the namespace when configured;
-6. create or update the Harbor `docker-registry` Secret from `.env`;
-7. validate the rendered manifests with `helm template`;
-8. run a single `helm upgrade --install --wait --atomic`;
-9. wait for the Deployment rollout and Certificate readiness;
-10. verify HTTPS and the HTTP redirect.
-
-The chart installs these resources together:
-
-- `Deployment` with `maxUnavailable: 0`, startup/readiness/liveness probes, and a read-only runtime filesystem;
-- `Service`;
-- `PodDisruptionBudget`;
-- `ApisixRoute` with HTTP-to-HTTPS redirection;
-- `ApisixTls` referencing the certificate Secret;
-- cert-manager `Certificate` using `letsencrypt-prod`.
-
-## Important prerequisite
-
-Confirm the issuer before deployment:
-
-```bash
-kubectl --kubeconfig=/home/seb/.kube/prod-1.yml \
-  get clusterissuer letsencrypt-prod
-
-kubectl --kubeconfig=/home/seb/.kube/prod-1.yml \
-  wait --for=condition=Ready clusterissuer/letsencrypt-prod --timeout=10m
-```
-
-If the issuer is missing, restore the same cluster-level issuer used by Small Project rather than creating a Logarys-specific issuer in the application repository.
-
-## Release integrity and integration tests
-
-Application versions are based on the highest stable Git tag and package version.
-Run `bin/release --version current --dry-run` to inspect a prepared version or
-use patch, minor, or major for a new version. Release only from a clean,
-synchronized main branch. The version commit precedes the image build and Git
-tag; image labels identify the same revision and version. Existing stable tags
-are immutable. A registry or Git push error stops the release. Never force-push
-a tag to repair a partial release.
-
-The integration workflow builds the four application repositories from source
-and tests the real MongoDB/NATS/HTTP chain, including browser searches and
-recovery after storage-manager interruption. Locally run
-`integration/run.sh` from the documentation repository with Docker, Node.js,
-Python 3 and Git available. Set LOGARYS_REF to test a coordinated branch.
+The application repositories use a different release script. For example, [the UI script](https://github.com/logarys/ui/blob/main/bin/release) accepts `bin/release --version patch --dry-run` and checks the package version against stable Git tags. Check the script in the target repository before publishing. See [application compatibility](../install/docker-compose.md#which-versions-are-used) for the revisions used by these guides.

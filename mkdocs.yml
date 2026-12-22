@@ -1,8 +1,8 @@
 site_name: Logarys Documentation
-site_description: Documentation for the Logarys realtime logs and pipeline management platform
+site_description: Install Logarys, ingest logs, configure pipelines and search events with RSQL.
 site_url: https://docs.logarys.dev
-repo_url: https://github.com/logarys
-repo_name: 
+repo_url: https://github.com/logarys/doc
+repo_name: logarys/doc
 copyright: Copyright &copy; Logarys
 
 theme:
@@ -41,6 +41,8 @@ markdown_extensions:
   - tables
   - toc:
       permalink: true
+  - pymdownx.snippets:
+      check_paths: true
   - pymdownx.details
   - pymdownx.superfences
   - pymdownx.highlight
@@ -53,7 +55,7 @@ extra:
   homepage: https://docs.logarys.dev
   social:
     - icon: fontawesome/brands/docker
-      link: https://hub.docker.com/repositories/logarys
+      link: https://hub.docker.com/u/logarys
       name: Docker Hub
     - icon: fontawesome/brands/github
       link: https://github.com/logarys
@@ -62,20 +64,22 @@ extra:
 nav:
   - Home: index.md
   - Installation:
-      - Docker Compose mono server: install/docker-compose.md
+      - Docker Compose: install/docker-compose.md
+      - Your first log: install/first-log.md
       - Kubernetes: install/kubernetes.md
   - Architecture:
       - Overview: architecture/overview.md
-      - Containers: architecture/containers.md
+      - Service configuration: architecture/containers.md
   - Maintenance:
-      - Best practices: maintenance/best-practices.md
-      - Releases and deployment: maintenance/releases.md
+      - Storage and monitoring: maintenance/best-practices.md
+      - Documentation releases: maintenance/releases.md
   - Security:
       - User management: security/user-management.md
   - Query:
-      - RSQL documentation: query/rsql.md
+      - Search and reports: query/console.md
+      - RSQL reference: query/rsql.md
   - Pipelines:
       - Overview: pipelines/overview.md
       - Configuration parameters: pipelines/configuration.md
-      - UI access: pipelines/ui-access.md
+      - Manage pipelines in the UI: pipelines/ui-access.md
   - Contributing: contributing.md

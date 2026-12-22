@@ -1,0 +1,89 @@
+services:
+  nats:
+    image: nats:2.11-alpine
+    command: ["-js", "-m", "8222", "-sd", "/data"]
+    volumes: [nats-data:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8222/healthz >/dev/null"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  mongodb:
+    image: mongo:7
+    volumes: [mongodb-data:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  storage-manager:
+    build: https://github.com/logarys/logarys-storage-manager.git#c45b99d78bbf5e68ae825d9a4fe9deac99cc121b
+    environment:
+      APP_PORT: "3000"
+      MONGODB_URI: mongodb://mongodb:27017
+      MONGODB_DATABASE: logarys
+      NATS_URL: nats://nats:4222
+      NATS_STREAM: LOGS
+      NATS_SUBJECTS: logs.>
+      INGESTION_ENABLED: "true"
+      API_TOKEN: ${API_TOKEN:?Set API_TOKEN in .env}
+    depends_on:
+      mongodb: {condition: service_healthy}
+      nats: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/pipelines').then(r=>process.exit(r.status===401?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+  ingestor:
+    build: https://github.com/logarys/logarys-ingestor.git#bf5cb1354c968877dc68b06c41d7e60ae741e278
+    environment:
+      APP_HOST: 0.0.0.0
+      APP_PORT: "3000"
+      NATS_URL: nats://nats:4222
+      NATS_STREAM: LOGS
+      NATS_SUBJECTS: logs.>
+      STORAGE_MANAGER_URL: http://storage-manager:3000
+      STORAGE_MANAGER_API_TOKEN: ${API_TOKEN:?Set API_TOKEN in .env}
+      INGESTOR_API_TOKEN: ${INGESTOR_API_TOKEN:?Set INGESTOR_API_TOKEN in .env}
+      PIPELINE_CONFIG_REFRESH_MS: "5000"
+      CONF_FILE: /conf/pipelines.json
+      CONF_PIPELINES_DIR: /conf/pipelines.d
+    depends_on:
+      storage-manager: {condition: service_healthy}
+    volumes: [ingestor-conf:/conf]
+    ports: ["127.0.0.1:3000:3000"]
+
+  console-manager:
+    build: https://github.com/logarys/logarys-console-manager.git#5befdfe0e5388f7cfafbfe4ca9f740f1e913eb29
+    environment:
+      APP_HOST: 0.0.0.0
+      APP_PORT: "3000"
+      MONGODB_URI: mongodb://mongodb:27017
+      MONGODB_DATABASE: logarys
+      NATS_URL: nats://nats:4222
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      ADMIN_INIT_ENABLED: "${ADMIN_INIT_ENABLED:-false}"
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: Administrator
+    depends_on:
+      storage-manager: {condition: service_healthy}
+      ingestor: {condition: service_started}
+    ports: ["127.0.0.1:3002:3000"]
+
+  ui:
+    build: https://github.com/logarys/ui.git#7f09ec2eb52f70edefac0ac5a8eac3394a32789c
+    environment:
+      PUBLIC_CONSOLE_API_URL: http://127.0.0.1:3002
+    depends_on:
+      console-manager: {condition: service_started}
+    ports: ["127.0.0.1:8080:4173"]
+
+volumes:
+  nats-data:
+  mongodb-data:
+  ingestor-conf:

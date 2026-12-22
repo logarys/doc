@@ -3,7 +3,6 @@
   --md-primary-fg-color--light: #0d1a30;
   --md-primary-fg-color--dark: #030711;
   --md-accent-fg-color: #38d6ff;
-  --md-typeset-a-color: #5edcff;
 
   --logarys-bg: #070b15;
   --logarys-bg-soft: #0a1020;
@@ -55,6 +54,26 @@ body,
 
 .md-grid {
   max-width: 92rem;
+}
+
+/* Material defines link colors on the palette element, below :root. */
+[data-md-color-scheme="slate"] {
+  --md-typeset-a-color: #5edcff;
+}
+
+.md-typeset :is(p, li, td) a:not(.md-button) {
+  text-decoration: underline;
+}
+
+.md-typeset a.md-button {
+  color: var(--logarys-accent);
+}
+
+.md-typeset a.md-button--primary,
+.md-typeset a.md-button:is(:hover, :focus) {
+  color: var(--logarys-bg);
+  background-color: var(--logarys-accent);
+  border-color: var(--logarys-accent);
 }
 
 /* Header and tabs */
@@ -868,7 +887,7 @@ body,
   }
 
   .logarys-hero h1 {
-    font-size: clamp(2.6rem, 17vw, 4rem);
+    font-size: clamp(2rem, 12vw, 3.5rem);
   }
 
   .logarys-hero__visual {
@@ -904,6 +923,7 @@ body,
 
   .md-typeset table:not([class]) {
     display: block;
+    overflow-x: auto;
   }
 }
 

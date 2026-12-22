@@ -1,52 +1,35 @@
-# Contributing
+# Contribute to Logarys
 
-Contributions are welcome for documentation, code, tests, deployment examples, and UI improvements.
+Start with [the documentation repository](https://github.com/logarys/doc) for this website or choose a service in [the Logarys repositories](https://github.com/logarys?tab=repositories). Create a branch, make a focused change and open a pull request with reproduction steps and test results.
 
-## Workflow
+## Preview a documentation change
 
-1. Create a branch.
-2. Implement your change.
-3. Add or update tests.
-4. Update documentation.
-5. Open a pull request.
-
-## Branch names
-
-```txt
-feature/add-pipeline-validator
-fix/rsql-date-filter
-docs/update-kubernetes-install
-```
-
-## Commit style
-
-```txt
-feat: add pipeline validation
-fix: handle invalid RSQL operators
-docs: update Docker Compose guide
-```
-
-## Code quality
-
-Before opening a pull request, run tests, run linting, run build, check generated documentation, remove debug logs, and ensure no secret is committed.
-
-## Documentation rule
-
-Update documentation when changing environment variables, Docker images, Compose files, Kubernetes manifests, public APIs, pipeline configuration schema, user management behavior, or security behavior.
-
-## Pull request checklist
-
-- [ ] Build passes
-- [ ] Tests pass
-- [ ] Documentation updated
-- [ ] Configuration examples updated
-- [ ] Backward compatibility considered
-- [ ] No secrets committed
-
-## Local docs preview
+Run in the root of `logarys/doc`. The preview listens at [http://localhost:8000](http://localhost:8000) by default.
 
 ```bash
 docker compose up -d
+docker compose run --rm docs build --strict --clean
 ```
 
-Open `http://localhost:8000`.
+Check navigation, links and code blocks on the affected pages. Stop the preview with `docker compose down`. The [application Compose file](install/compose.yaml) is separate. Its contents are included in the installation guide when MkDocs builds the site.
+
+## Test a change across services
+
+The [integration suite](https://github.com/logarys/doc/tree/main/integration) requires Bash, Git, Docker with Compose, Python 3, Node.js 24 with npm, curl and OpenSSL. Use a disposable Linux environment with permission to install Playwright's browser dependencies. Keep local ports 18300, 18301, 18302, 18322 and 18380 available.
+
+```bash
+LOGARYS_RESULTS_DIR="$PWD/../logarys-results" integration/run.sh
+```
+
+The runner clones the four application repositories at `main` by default. To test a branch that exists in all four, set `LOGARYS_REF`. To test a single revision, set `LOGARYS_OVERRIDE_REPO` to the repository name, such as `ui`, and `LOGARYS_OVERRIDE_SHA` to its commit.
+
+The suite starts isolated MongoDB and JetStream services, tests permissions, pipeline creation, ingestion, search, storage recovery and browser behavior, then removes its temporary Compose volumes. Save the result files outside the checkout. The [installation guide](install/docker-compose.md) pins application revisions separately. Retest its procedure when those revisions change.
+
+## Before opening a pull request
+
+- Document affected settings, permissions, defaults and version differences.
+- Use reproducible requests and show the expected response or verification step.
+- Run the relevant tests and the strict documentation build. Include any checks you could not run.
+- Review the diff for credentials, private URLs and identifying data.
+
+Use a short commit message such as `docs: explain pipeline token scopes`. See the [editorial guide](https://github.com/logarys/doc/blob/main/CONTRIBUTE.md) for more examples.
