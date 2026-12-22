@@ -4,6 +4,8 @@ This repository builds [docs.logarys.dev](https://docs.logarys.dev/) with MkDocs
 
 To **run Logarys itself**, follow the [installation guide](docs/install/docker-compose.md) with the dedicated [application Compose file](docs/install/compose.yaml). Then [send and find a log](docs/install/first-log.md). For Kubernetes, use the [application guide](docs/install/kubernetes.md) and its [manifest](docs/install/applications.yaml).
 
+To try the new [result columns](docs/query/console.md#filter-columns-on-the-current-page) and [Analytics](docs/query/analytics.md), follow the [console preview instructions](docs/install/docker-compose.md#try-the-console-preview). The [legal notice](docs/legal-notice.md) applies to the documentation website.
+
 ## Preview the website
 
 Run from the root of this repository.
@@ -29,7 +31,7 @@ python3 -m pip install mkdocs==1.6.1 mkdocs-material==9.7.6
 python3 -m mkdocs build --strict --clean
 ```
 
-The [integration workflow](.github/workflows/integration.yml) runs `integration/run.sh` to exercise the four applications against MongoDB and JetStream. It uses a separate stack and tracks application branches. See [Contributing](docs/contributing.md) for prerequisites and [CONTRIBUTE.md](CONTRIBUTE.md) for editorial conventions.
+The [integration workflow](.github/workflows/integration.yml) runs `integration/run.sh` to exercise the four applications against MongoDB and JetStream. Its separate stack uses the stable installation guide's pinned revisions by default. See [Contributing](docs/contributing.md) for prerequisites and [CONTRIBUTE.md](CONTRIBUTE.md) for editorial conventions.
 
 ## Publish the website
 

@@ -21,7 +21,7 @@ The [integration suite](https://github.com/logarys/doc/tree/main/integration) re
 LOGARYS_RESULTS_DIR="$PWD/../logarys-results" integration/run.sh
 ```
 
-The runner clones the four application repositories at `main` by default. To test a branch that exists in all four, set `LOGARYS_REF`. To test a single revision, set `LOGARYS_OVERRIDE_REPO` to the repository name, such as `ui`, and `LOGARYS_OVERRIDE_SHA` to its commit.
+The runner checks out the four [pinned revisions](install/docker-compose.md#which-versions-are-used) by default. To test a branch that exists in all four, set `LOGARYS_REF`. To test a single revision, set `LOGARYS_OVERRIDE_REPO` to the repository name, such as `ui`, and `LOGARYS_OVERRIDE_SHA` to its commit.
 
 The suite starts isolated MongoDB and JetStream services, tests permissions, pipeline creation, ingestion, search, storage recovery and browser behavior, then removes its temporary Compose volumes. Save the result files outside the checkout. The [installation guide](install/docker-compose.md) pins application revisions separately. Retest its procedure when those revisions change.
 

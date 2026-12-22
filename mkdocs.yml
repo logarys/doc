@@ -1,5 +1,5 @@
 site_name: Logarys Documentation
-site_description: Install Logarys, ingest logs, configure pipelines and search events with RSQL.
+site_description: Install Logarys, configure ingestion pipelines, search logs with RSQL and analyze events by level, service or host.
 site_url: https://docs.logarys.dev
 repo_url: https://github.com/logarys/doc
 repo_name: logarys/doc
@@ -15,9 +15,7 @@ theme:
     - scheme: slate
       primary: custom
       accent: custom
-  font:
-    text: Inter
-    code: JetBrains Mono
+  font: false
   features:
     - navigation.instant
     - navigation.tracking
@@ -78,9 +76,11 @@ nav:
       - User management: security/user-management.md
   - Query:
       - Search and reports: query/console.md
+      - Analytics and saved profiles: query/analytics.md
       - RSQL reference: query/rsql.md
   - Pipelines:
       - Overview: pipelines/overview.md
       - Configuration parameters: pipelines/configuration.md
       - Manage pipelines in the UI: pipelines/ui-access.md
   - Contributing: contributing.md
+  - Legal notice: legal-notice.md

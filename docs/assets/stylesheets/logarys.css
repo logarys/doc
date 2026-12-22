@@ -1,4 +1,6 @@
 :root {
+  --md-text-font: "Inter", system-ui, sans-serif;
+  --md-code-font: "JetBrains Mono", ui-monospace, monospace;
   --md-primary-fg-color: #07101f;
   --md-primary-fg-color--light: #0d1a30;
   --md-primary-fg-color--dark: #030711;
@@ -822,9 +824,15 @@ body,
   font-size: 0.72rem;
 }
 
-.logarys-footer__text span {
-  color: var(--logarys-subtle);
-  font-size: 0.65rem;
+.logarys-footer__text a {
+  color: var(--logarys-accent);
+  font-size: 0.72rem;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.logarys-footer__text a:is(:hover, :focus) {
+  color: #fff;
 }
 
 /* Focus and motion */

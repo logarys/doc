@@ -1,0 +1,6 @@
+# Use with compose.yaml in an isolated demo. Keep the two revisions together.
+services:
+  console-manager:
+    build: https://github.com/logarys/logarys-console-manager.git#81ffe01ee9e718b0b6cdc940d03ab6549ffafbc7
+  ui:
+    build: https://github.com/logarys/ui.git#ccd954221e61dd2b029368b9796bd63e5759c56e

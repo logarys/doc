@@ -29,6 +29,8 @@ The file builds four application images from fixed Git commits and pulls `mongo:
 
 The installation examples and integration tests use these commits. To use published images, copy the full `logarys/<service>:<version>@sha256:…` reference from each linked release and verify all four components together. The four `latest` tags on Docker Hub move independently.
 
+The default stack uses published versions. For the new result columns and Analytics, finish steps 2–4 first, then [try the console preview](#try-the-console-preview).
+
 ## 2. Generate local credentials
 
 Run this block once. It refuses to overwrite an existing `.env`. Keep the file private and out of version control.
@@ -90,6 +92,25 @@ docker compose up -d --no-deps --force-recreate console-manager
 ```
 
 [Send and find your first log](first-log.md){ .md-button .md-button--primary }
+
+## Try the console preview
+
+The default Compose and Kubernetes examples use UI 0.9.6 and Console Manager 0.5.1. The [column menus](../query/console.md#filter-columns-on-the-current-page) and [Analytics](../query/analytics.md) arrived later. This optional override builds [UI `ccd9542`](https://github.com/logarys/ui/commit/ccd954221e61dd2b029368b9796bd63e5759c56e) and [Console Manager `81ffe01`](https://github.com/logarys/logarys-console-manager/commit/81ffe01ee9e718b0b6cdc940d03ab6549ffafbc7) together. It leaves the other four services unchanged.
+
+From the running local demo directory, save [compose.analytics.yaml](compose.analytics.yaml){ download="compose.analytics.yaml" } next to `compose.yaml`. Use the same `.env` with bootstrap disabled.
+
+```bash
+docker compose -f compose.yaml -f compose.analytics.yaml config --quiet
+docker compose -f compose.yaml -f compose.analytics.yaml up -d --build --wait --no-deps console-manager ui
+```
+
+Reload the web console and open **Analytics**. If the screen opens but the API returns 404, check the Console Manager revision and your proxy routes. Keep both `-f` options when restarting the preview.
+
+To return to the stable demo, rebuild the pair from the base file. This keeps the existing data volumes.
+
+```bash
+docker compose -f compose.yaml up -d --build --wait --no-deps console-manager ui
+```
 
 ## Stop and restart
 

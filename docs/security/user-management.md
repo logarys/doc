@@ -33,6 +33,8 @@ Bootstrap is a one-time operation. It skips creation if **any** administrator ex
 | Action | Regular user | Administrator |
 |---|---|---|
 | Search logs and read reports | Assigned pipelines only, restricted fields | All pipelines |
+| Run [Analytics](../query/analytics.md) in the preview | Assigned pipelines only, restricted fields | All pipelines |
+| Manage saved analyses in the preview | Own profiles only | Own profiles only |
 | Convert queries | Yes | Yes |
 | View or edit own profile | Yes | Yes |
 | Read pipelines via the API | Assigned summaries only | Full configuration |

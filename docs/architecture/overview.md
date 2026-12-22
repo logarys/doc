@@ -18,6 +18,8 @@ Each Ingestor periodically fetches the pipeline list from Storage Manager. The d
 
 The browser calls Console Manager at `PUBLIC_CONSOLE_API_URL`. Console Manager authenticates the user, interprets text or [RSQL](../query/rsql.md) filters and reads MongoDB directly. [Search and reports](../query/console.md) cover the same eligible partitions and apply each user’s pipeline assignments. Check the event time range when searching for a delayed record.
 
+In the [Analytics preview](../query/analytics.md), Console Manager counts all matching events across those partitions. The browser draws both charts from the same response. By contrast, [column filters](../query/console.md#filter-columns-on-the-current-page) run in the browser on one page of search results.
+
 ## Check the system
 
 - [Service configuration](containers.md) lists the settings and credentials each component uses.

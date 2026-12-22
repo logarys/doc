@@ -4,22 +4,29 @@ Open **Logs** to see the newest 100 events from the last 24 hours. Choose a pres
 
 Try `message=contains=timeout` and choose **Error**. The updated Console Manager matches severity regardless of case, including legacy `error` and normalized `ERROR`. Each row shows the timestamp, level, source, message and JSON context. Regular accounts see only the pipelines assigned to them. Without any assignments a regular account receives an empty list. Administrators can search all pipelines.
 
-!!! note "Upgrading from earlier versions"
-    These instructions require the coordinated changes to the console, storage and UI. The older source revisions and tags below predate these changes. With older versions, leave **All levels** selected and use `level=in=(ERROR,error)`. Legacy reports can omit rotated collections.
-
-Regular readers receive a restricted view. Raw data and unrestricted context fields stay hidden. The same field restrictions apply when filtering searches and reports.
+Regular readers receive a restricted view. Raw data and private context fields stay hidden. The same field restrictions apply when filtering searches, reports and [Analytics](analytics.md).
 
 ## Check your version
 
-| Component | Search behavior |
+| Installation | Available features |
 | --- | --- |
-| [UI source at `7f09ec2`](https://github.com/logarys/ui/commit/7f09ec2eb52f70edefac0ac5a8eac3394a32789c) | The search box sends `query`. Enter free text such as `timeout` or an RSQL expression. |
-| UI tag `0.9.5` | The box sends `filter` and expects RSQL. Use `message=contains=timeout` for text. |
-| [Console Manager source at `5befdfe`](https://github.com/logarys/logarys-console-manager/commit/5befdfe0e5388f7cfafbfe4ca9f740f1e913eb29) | Signed-in users can list pipeline summaries for the selector. Administrators can edit pipelines. |
-| Console Manager tag `0.4.2` | Log searches include daily collections, but only administrators can list pipelines. Other users can still pass a known `pipelineId` to the log API. |
-| Console Manager tag `0.5.0` | This tag predates `0.4.2`. Searches read only the flat `logs` collection and ignore the separate `from` and `to` parameters. |
+| [Stable examples](../install/docker-compose.md#which-versions-are-used) with UI 0.9.6 and Console Manager 0.5.1 | Free text or RSQL, pipeline and level filters, cursor pagination and the [error report API](#error-reports). |
+| [Console preview](../install/docker-compose.md#try-the-console-preview) | Everything above plus structured result columns, page filters and [Analytics with saved profiles](analytics.md). |
 
-Confirm that the images you use in [Compose](../install/docker-compose.md) include these changes.
+On UI 0.9.5, enter an RSQL expression such as `message=contains=timeout` in the search box. Console Manager 0.5.0 predates 0.4.2 and only searches the flat `logs` collection. In 0.4.2, only administrators can list pipelines. Older builds may also treat levels as case-sensitive. Check the [upgrade guide](../maintenance/upgrade.md) before comparing results across versions.
+
+## Filter columns on the current page
+
+In the [preview UI](../install/docker-compose.md#try-the-console-preview), **Search** runs the query on the server. Column and context filters then narrow the rows already loaded in your browser. **Next** and **Previous** apply the same filters to each new page. An empty table can mean that this page has no matching rows. Use the main search to check all pages.
+
+For an administrator, a JSON message such as `{"message":"Checkout timeout","orderId":"A-42","retry":true}` displays **Checkout timeout** under **Message** and adds **orderId** and **retry** columns. The table also expands the top-level keys of `context.extra`. Nested objects stay together as JSON. If the same key appears in both places, the headings distinguish `message.orderId` from `extra.orderId`. Plain text stays in **Message**.
+
+1. Open a column heading, enter part of a value such as `a-42` and click **Apply**. Matching ignores case. Each row must match every active filter.
+2. Select **Filter by context** to look for text anywhere in the context returned by the API, even when **Context** is hidden. To search stored records by field, use [RSQL context selectors](rsql.md#filter-records-by-context) in the main search.
+3. Choose **Hide column** to remove a heading from view. Its filter stays active. Click a filter chip above the table to remove that condition.
+4. Choose **Show all columns** to restore hidden columns and reveal fields beyond the first 32 additional columns. The button is disabled when all columns are visible. **Reset** clears the search and restores the default table layout.
+
+For French browser settings, look for **Filtrer sur le contexte**, **Cacher la colonne** and **Montrer toutes les colonnes**.
 
 ## Search the API
 
@@ -74,7 +81,7 @@ The response contains `items` sorted by event timestamp, newest first. Each incl
 
 ## Error reports
 
-The **Dashboard** shows an overview. Use the following Console Manager API routes for aggregate counts.
+The **Dashboard** shows an overview. The routes below count errors and critical events. For a breakdown across all levels, use [Analytics](analytics.md).
 
 Reports combine legacy and rotated partitions and count `error` and `critical` events regardless of case. They use the same permissions, filters and event dates as log searches. A missing grouping field contributes to the null group.
 

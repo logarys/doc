@@ -87,6 +87,7 @@ hide:
 - [Upgrade an existing installation](maintenance/upgrade.md)
 - [Set up user accounts and check permissions](security/user-management.md)
 - [Search logs and read reports](query/console.md) or [look up RSQL operators](query/rsql.md)
+- Try the [column and context filters](query/console.md#filter-columns-on-the-current-page) and [Analytics with saved profiles](query/analytics.md) in the preview builds
 - [Check ingestion, indexes and retention](maintenance/best-practices.md)
 - [Compare the application versions used in this guide](install/docker-compose.md#which-versions-are-used)
 
