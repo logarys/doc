@@ -34,7 +34,7 @@ jq -n '{
   publish: {subject: "logs.checkout-api.normalized"},
   security: {mode: "header", token: env.PIPELINE_TOKEN}
 }' | curl -fsS "$INGESTOR_URL/pipelines" \
-  -H "Authorization: Bearer $INGESTOR_API_TOKEN" \
+  -H @<(printf 'Authorization: Bearer %s\n' "$INGESTOR_API_TOKEN") \
   -H 'Content-Type: application/json' --data-binary @- \
   | jq '{id, source, enabled}'
 ```
@@ -45,7 +45,7 @@ Check that the response shows `checkout-errors`, `checkout-api` and `enabled: fa
 
 ```bash
 curl -fsS -X POST "$INGESTOR_URL/pipelines/checkout-errors/enable" \
-  -H "Authorization: Bearer $INGESTOR_API_TOKEN" \
+  -H @<(printf 'Authorization: Bearer %s\n' "$INGESTOR_API_TOKEN") \
   | jq '{id, enabled}'
 ```
 
@@ -55,11 +55,11 @@ Once the pipeline is enabled, send a JSON envelope. The `raw` field holds the lo
 jq -n '{host: "web-01", raw: ({
   level: "error", message: "Checkout timeout", orderId: 42
 } | tojson)}' | curl -fsS "$INGESTOR_URL/ingest/checkout-api" \
-  -H "x-token: $PIPELINE_TOKEN" \
+  -H @<(printf 'x-token: %s\n' "$PIPELINE_TOKEN") \
   -H 'Content-Type: application/json' --data-binary @-
 ```
 
-Expect HTTP 201, `accepted: true`, `pipelineId: "checkout-errors"` and `normalizedLog.level: "ERROR"`. The parser keeps `orderId` under `normalizedLog.context.extra`.
+Expect HTTP 201, `accepted: true`, `pipelineId: "checkout-errors"` and `normalizedLog.level: "ERROR"`. The default metadata policy keeps `orderId` under `normalizedLog.context.extra`. Add an [idempotency key](configuration.md#event-identity-and-retries) for automatic retries.
 
 JetStream acknowledges publication before Storage Manager writes to MongoDB. To verify storage, open **Logs**, select the pipeline and [search](../query/rsql.md) for `message=contains=Checkout`. If the event is missing, check the stream's subjects, Storage Manager consumption and the search time window.
 
@@ -67,7 +67,7 @@ JetStream acknowledges publication before Storage Manager writes to MongoDB. To 
 
 ```bash
 curl -fsS -X POST "$INGESTOR_URL/pipelines/checkout-errors/disable" \
-  -H "Authorization: Bearer $INGESTOR_API_TOKEN" \
+  -H @<(printf 'Authorization: Bearer %s\n' "$INGESTOR_API_TOKEN") \
   | jq '{id, enabled}'
 ```
 

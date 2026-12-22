@@ -2,8 +2,7 @@
 
 Sign in as an administrator and open **Pipelines** (`/pipelines`) in the sidebar. The UI uses Console Manager. To propagate changes to producers, configure Console Manager and Storage Manager to use the same MongoDB database and point the Ingestor at Storage Manager.
 
-!!! note "Version compatibility"
-    These steps use the [updated UI](https://github.com/logarys/ui/commit/7f09ec2eb52f70edefac0ac5a8eac3394a32789c) and [Console Manager](https://github.com/logarys/logarys-console-manager/commit/5befdfe0e5388f7cfafbfe4ca9f740f1e913eb29) on `main`. UI `0.9.5` omits `name` on submission, which Console Manager `0.4.2` requires on creation. If you see `Pipeline name is required` with that combination, use the [Ingestor API](overview.md#create-a-disabled-pipeline) or upgrade both services.
+Use [matching UI and Console Manager revisions](../install/docker-compose.md#which-versions-are-used) for browser sessions and pipeline validation.
 
 ## Create a pipeline
 
@@ -26,7 +25,7 @@ Sign in as an administrator and open **Pipelines** (`/pipelines`) in the sidebar
 
 Select **Check syntax**, then **Create pipeline**. The editor checks the JSON structure and that `parser.type` matches the selected parser. The [full pipeline document and sample input](configuration.md#complete-pipeline-example) show what to send after activation.
 
-**Apply HTTP template** replaces the editor contents, including any token, and sets `security.mode` to `none`. If you use the template, enter the source first, add `parser.pattern` for Regex and set authentication before enabling the pipeline. The Syslog, File and NATS options label the input in the console. Selecting them does not start a listener, tail a file or subscribe to NATS.
+**Apply HTTP template** replaces the editor contents, including any token, and selects `security.mode=header` with an empty token. If you use the template, enter the source first, add `parser.pattern` for Regex and set authentication before enabling the pipeline. The Syslog, File and NATS options label the input in the console. Selecting them does not start a listener, tail a file or subscribe to NATS.
 
 ## Find, edit and enable
 
@@ -36,4 +35,4 @@ Select **Edit**, check **Enabled** and choose **Save changes**. Wait for the nex
 
 ## Console Manager permissions
 
-The UI uses a signed-in user's access token. On `main`, authenticated users can read pipeline summaries via `GET /pipelines` and `GET /pipelines/:id` for log filtering. Summaries include ID, name, source, status, input type and parser type. Only administrators receive the full configuration or can create (`POST`) and edit (`PUT` or `PATCH`) pipelines. Console Manager `0.4.2` restricts reads to administrators as well.
+The UI authenticates with a [browser session](../security/user-management.md#browser-sessions). Regular users can read summaries for their assigned pipelines via `GET /pipelines` and `GET /pipelines/:id` for log filtering. Only administrators receive the full configuration or can create or edit pipelines. Assign the technical ID under **Users** to let a regular user search the new pipeline.

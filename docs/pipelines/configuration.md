@@ -33,13 +33,13 @@ This pipeline parses `ERROR Checkout timeout` into an error level and a message.
 | `mapping` | Optional object | Maps normalized fields to regex group names. |
 | `defaults` | Optional object | Supplies missing `source`, `host`, `service` and `env` strings. |
 | `publish` | Required object | Sets `subject` to a concrete NATS subject covered by the stream. |
-| `security` | Optional object | Sets producer authentication. The fallback mode is `none`. |
+| `security` | Required object | Explicit producer authentication mode and token for protected sources. |
 
 Use simple letters, digits, hyphens and underscores for IDs and sources. Storage Manager maintains separate unique indexes on `id` and `source`.
 
 ## Ingestion request body
 
-Send `Content-Type: application/json` to `POST /ingest/:source`. For one event, include `raw` as a string. Optional envelope fields are `host`, `source`, `service`, `env` (strings) and `metadata` (an object).
+Send `Content-Type: application/json` to `POST /ingest/:source`. For one event, include `raw` as a nonblank string. A caller can supply a stable `eventId` for retries. Optional envelope fields are `host`, `source`, `service`, `env` (strings) and `metadata` (an object).
 
 ```json
 {
@@ -51,12 +51,26 @@ Send `Content-Type: application/json` to `POST /ingest/:source`. For one event, 
 
 With the example above, the normalized event has host `web-02`, level `ERROR`, message `Checkout timeout` and `context.extra.requestId` equal to `req-123`. Values parsed from the log take precedence over envelope fields, followed by pipeline defaults. The pipeline's routing source supplies the final fallback for `source`.
 
+### Event identity and retries
+
+Choose a unique, opaque key **once per event or batch** and persist it with the original request until delivery is confirmed. Send `Idempotency-Key` as a header or `eventId` in the outer JSON envelope. Use 1–200 printable ASCII characters without spaces. If both are present they must match. Avoid personal data or secrets in keys.
+
+- A single event gets an ID derived from the pipeline ID and the key. Without a key, a JSON parser can use an embedded string `eventId`. Otherwise each attempt gets a new identity, even when the message text is identical.
+- A keyed Loki batch uses the position of each row as part of its identity. Without a key, identity depends on sanitized row content and each matching row's occurrence in the batch. Supply a distinct batch key when repeated rows represent separate events.
+- Retry with the same pipeline, key, payload and row order. A broker timeout may leave a row already published. A different payload under the same key can be accepted by the broker and later quarantined by Storage Manager. Check [replay and rejection counters](../maintenance/best-practices.md#prometheus).
+
+### Protect sensitive fields
+
+Remove secrets in producers before transmission. The Ingestor strips `context.raw`, drops recognized sensitive fields such as authorization headers, cookies, passwords, bodies and card numbers, and masks recognized credentials and email addresses in text. The response and JetStream message contain the sanitized log. Test representative input before onboarding a new source, especially free-form text.
+
+Set `LOG_STRICT_SOURCES` to a comma-separated list such as `orders-api,checkout-api` to allow only selected metadata fields for those configured sources. Matching is case-insensitive and uses the pipeline's routing source. Set a separate random `LOG_EMAIL_HMAC_KEY` of at least 32 characters on all replicas only if you need stable email pseudonyms. Key changes affect correlation and retry fingerprints. These settings apply to new ingestion. Older data and archived messages require separate review.
+
 ## Parser
 
 | `parser.type` | Expected input | Result |
 |---|---|---|
-| `raw` | A text line | Uses the line as the message and copies metadata to `context.extra`. |
-| `json` | A JSON object serialized into `raw` | Reads string fields such as `level` and `message`. Keeps the parsed object in `context.extra`. See the [JSON example](overview.md#enable-and-send-a-json-log). |
+| `raw` | A text line | Uses the line as the message and copies permitted metadata to `context.extra`. |
+| `json` | A JSON object serialized into `raw` | Reads string fields such as `level` and `message`. Keeps permitted fields in `context.extra`. See the [JSON example](overview.md#enable-and-send-a-json-log). |
 | `regex` | A line matching `parser.pattern` | Extracts fields from named capture groups. |
 | `loki` | A key-value line or lines in a JSON `streams` array | Parses fields and retains additional labels and attributes. |
 
@@ -78,9 +92,6 @@ By default, the parser looks for groups named `timestamp`, `level`, `message`, `
 
 ### Loki batches
 
-!!! note "Version compatibility"
-    Ingestor `0.4.0` can parse Loki lines. Storage Manager `0.3.0` rejects `loki` on pipeline creation and replacement through its API. Use a Storage Manager build containing [the Loki configuration change](https://github.com/logarys/logarys-storage-manager/commit/c45b99d78bbf5e68ae825d9a4fe9deac99cc121b) for this workflow.
-
 Set `parser.type` to `loki` and send the following JSON to the same `POST /ingest/:source` endpoint with the pipeline's credentials. Each value pairs a Unix timestamp in nanoseconds **as a string** with a log line. Replace the timestamps with current values when testing a recent time range.
 
 ```json
@@ -99,11 +110,13 @@ Set `parser.type` to `loki` and send the following JSON to the same `POST /inges
 
 The Ingestor expands `streams` before parsing. It uses each stream's string labels for metadata and event defaults, including `env` or `environment`. For Loki parsing, a line's `timestamp`, `time` or `ts` overrides the tuple timestamp. The parser recognizes `level`, `severity` or `m_level` and `message`, `msg`, `m_msg` or `log`. Plain text falls back to the original message.
 
-A successful batch returns `accepted`, `pipelineId`, `subject`, `count` and `normalizedLogs`. Expect `count: 2` here. Each line is published separately. Retrying a failed batch may duplicate lines already published. Use JSON for this endpoint. Binary Loki push payloads are unsupported.
+Send JSON. Supply either `raw` or `streams`. The Ingestor validates every row before publishing. Malformed input returns HTTP 400. Split requests larger than 1,000 rows or 1 MiB of expanded stream labels to avoid HTTP 413.
+
+A successful batch returns `accepted`, `pipelineId`, `subject`, `count`, `eventIds` and `normalizedLogs`. Expect `count: 2` here. Each line is published separately. If a publication fails, HTTP 503 can include `confirmedCount`, `confirmedEventIds`, `unconfirmedEventId` and `remaining`. Retry the original batch unchanged with backoff. An unconfirmed event may already be in the stream.
 
 ## Publish
 
-Each JetStream message carries `pipelineId`, the routing `source`, `receivedAt` and `normalizedLog`. The Ingestor sets headers `x-pipeline-id`, `x-source` and `x-log-level`. Its default stream `LOGS` covers `logs.>`. Keep `publish.subject` within the configured stream and the Storage Manager consumer's filter.
+Each JetStream message carries `eventId`, `eventFingerprint`, `pipelineId`, the routing `source`, `receivedAt` and `normalizedLog`. The `Nats-Msg-Id` combines the ID and a fingerprint of sanitized content. A producer cannot choose a pipeline by setting a field inside the log. The Ingestor sets headers `x-pipeline-id`, `x-source` and `x-log-level`. Its default stream `LOGS` covers `logs.>`. Keep `publish.subject` within the configured stream and the Storage Manager consumer's filter.
 
 ## Security
 
@@ -113,7 +126,7 @@ Each JetStream message carries `pipelineId`, the routing `source`, `receivedAt` 
 | `query` | `token` query parameter matching `security.token`. URLs can appear in access logs. |
 | `none` | No token. Restrict this mode to isolated, trusted environments. |
 
-For `header` and `query`, configure a nonempty `security.token`. Missing or incorrect tokens yield HTTP 403 even if the configuration passed syntax checks. Treat pipeline documents, mirrors and administrative responses as sensitive.
+For `header` and `query`, configure a nonblank `security.token`. Omitted or unknown modes cannot authorize an event. Missing or incorrect producer tokens yield HTTP 403. Treat pipeline documents, mirrors and administrative responses as sensitive.
 
 ## Pipeline configuration API
 
@@ -121,6 +134,7 @@ All Ingestor routes below require `Authorization: Bearer <INGESTOR_API_TOKEN>`. 
 
 | Method | Path | Effect |
 |---|---|---|
+| POST | `/pipelines/reload` | Refresh the selected replica. Check each replica independently. |
 | GET | `/pipelines`, `/pipelines/:id` | Read the instance's active configuration cache, including disabled pipelines. |
 | POST | `/pipelines` | Save a complete document. Reusing an ID can update an existing pipeline. |
 | PUT | `/pipelines/:id` | Save a complete document. Include the same ID in the body. The URL ID takes precedence. |
@@ -150,10 +164,11 @@ The following global file starts local pipelines disabled unless they explicitly
 }
 ```
 
-The outer `defaults` applies to pipeline configuration. The inner `defaults` supplies event fields. Local pipeline values take precedence. The loader merges `parser`, `defaults`, `publish` and `security` by key. A local `mapping` replaces the global mapping.
+The outer `defaults` applies to pipeline configuration. The inner `defaults` supplies event fields. Local pipeline values take precedence. The loader merges `parser`, `defaults` and `publish` by key. Each document must explicitly define `security`. It cannot inherit authentication from global defaults. A local `mapping` replaces the global mapping.
 
 - **Local files only.** With no `STORAGE_MANAGER_URL` or fallback `PIPELINE_CONFIG_URL`, keep one document per `<id>.json`. Use the Ingestor API or restart after editing files. Direct edits do not automatically refresh the active cache.
-- **Storage Manager configured.** At startup, a nonempty remote collection takes precedence. An empty collection triggers import of local definitions if present. Startup may fail if the import cannot reach Storage Manager. Changes made in the UI reach Ingestor replicas through polling. `PIPELINE_CONFIG_REFRESH_MS` defaults to `30000` milliseconds. A nonpositive value disables periodic refresh.
+- **Storage Manager configured.** The remote list is authoritative, including an empty result. Startup requires an authenticated, valid response. Polling defaults to `PIPELINE_CONFIG_REFRESH_MS=30000`. Set a positive interval below `PIPELINE_CONFIG_MAX_AGE_MS` (default `120000`). When configuration becomes stale, readiness and ingestion return HTTP 503. Check the Storage Manager URL, token, TLS trust and configuration before retrying.
+- **Seed once.** Only set `PIPELINE_IMPORT_LOCAL_ON_EMPTY=true` for a reviewed, new installation. A successful empty remote response and a fresh local directory without `.remote-synced` are required. Disable the option after import. A synchronized mirror can contain revoked credentials and should never be used to seed a different database.
 
 !!! warning "Use a dedicated directory for each replica"
-    Successful remote synchronization replaces all `.json` files in `CONF_PIPELINES_DIR` with copies named from the sanitized source. Keep backups elsewhere. Local defaults do not override the active remote documents. To change a managed pipeline, edit it in the UI or use the API.
+    On changed snapshots, synchronization writes each file atomically and removes obsolete JSON files. Keep backups elsewhere. Local defaults do not override the active remote documents. To change a managed pipeline, edit it in the UI or use the API.

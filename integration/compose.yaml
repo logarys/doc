@@ -30,6 +30,7 @@ services:
       NATS_SUBJECTS: logs.>
       INGESTION_ENABLED: "true"
       API_TOKEN: ${API_TOKEN}
+      METRICS_TOKEN: ${METRICS_TOKEN}
     depends_on:
       mongodb: {condition: service_healthy}
       nats: {condition: service_healthy}
@@ -47,12 +48,12 @@ services:
       STORAGE_MANAGER_API_TOKEN: ${API_TOKEN}
       INGESTOR_API_TOKEN: ${INGESTOR_TOKEN}
       PIPELINE_CONFIG_REFRESH_MS: "500"
+      LOG_STRICT_SOURCES: checkout-audit
       CONF_FILE: /conf/pipelines.json
       CONF_PIPELINES_DIR: /conf/pipelines.d
     depends_on:
       nats: {condition: service_healthy}
       storage-manager: {condition: service_started}
-    volumes: ["./conf:/conf"]
     ports: ["127.0.0.1:18300:3000"]
   console-manager:
     image: logarys-integration/console-manager:local
@@ -62,19 +63,22 @@ services:
       APP_PORT: "3000"
       MONGODB_URI: mongodb://mongodb:27017
       MONGODB_DATABASE: logarys
-      NATS_URL: nats://nats:4222
+      LOGARYS_MARKER_PIPELINE: checkout-audit
+      LOGARYS_MARKER_TOKEN: ${MARKER_TOKEN}
       STORAGE_MANAGER_URL: http://storage-manager:3000
       STORAGE_MANAGER_API_TOKEN: ${API_TOKEN}
       INGESTOR_URL: http://ingestor:3000
       INGESTOR_API_TOKEN: ${INGESTOR_TOKEN}
       JWT_SECRET: ${JWT_SECRET}
+      NODE_ENV: development
+      SESSION_COOKIE_SECURE: "false"
+      CONSOLE_UI_ORIGINS: http://127.0.0.1:18380
       ADMIN_INIT_ENABLED: "true"
       ADMIN_EMAIL: audit@logarys.local
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       ADMIN_NAME: Audit
     depends_on:
       mongodb: {condition: service_healthy}
-      nats: {condition: service_healthy}
     ports: ["127.0.0.1:18302:3000"]
   ui:
     image: logarys-integration/ui:local

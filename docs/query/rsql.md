@@ -23,7 +23,7 @@ AND (`;`) binds more tightly than OR (`,`). Use parentheses to change the groupi
 
 ## Match text
 
-Plain equality and list membership use the stored case. Use `level=in=(ERROR,error)` for a mix of normalized and legacy errors.
+Plain equality and list membership use the stored case for text fields except severity. In log searches and reports, `level==error` and `level==ERROR` match the same events. Query conversion alone returns the adapter output before the console applies storage mappings and permissions.
 
 | Expression | Match |
 | --- | --- |
@@ -40,7 +40,7 @@ Wildcard equality and inequality match the entire string, with `*` standing for 
 
 ## Choose a field
 
-The Console Manager checks each field and operator before running a query. The comparison operators `>`, `>=`, `<` and `<=` also accept the aliases `=gt=`, `=ge=`, `=lt=` and `=le=`.
+The Console Manager checks each field and operator before running a query. Administrators may use the complete list. Regular readers can filter on timestamp, severity, host, source, service, environment, error type, error code and message fields. Allowed context selectors for regular readers are `context.service`, `context.env`, `context.durationMs`, `context.extra.errorType` and `context.extra.errorCode`. Filtering other context fields or request and trace identifiers returns HTTP 403. The comparison operators `>`, `>=`, `<` and `<=` also accept the aliases `=gt=`, `=ge=`, `=lt=` and `=le=`.
 
 | Field | Accepted operators |
 | --- | --- |
@@ -53,12 +53,12 @@ The Console Manager checks each field and operator before running a query. The c
 
 Use `environment` for the normalized environment. The API accepts `pipelineId` as a separate search parameter. Top-level RSQL selectors such as `env`, `pipelineId` and `statusCode` produce HTTP 400.
 
-!!! tip "Searching daily collections"
-    For `logs_YYYY_MM_DD`, the console maps `level`, `host`, `source`, `service`, `environment`, `message` and `normalizedMessage` to nested fields. Use the API's `from` and `to` for dates. RSQL casts timestamps to MongoDB dates, while normalized events store ISO strings. The console displays the nested context but leaves `context.*`, request IDs and error fields at their original paths when filtering. A valid filter on these fields can return no results.
+!!! tip "Searching rotated collections"
+    The console maps the event timestamp, level, message, source, host and context to `payload.normalizedLog`. It converts RSQL timestamp values to the ISO format used there. The selectors `service` and `environment` refer to `context.service` and `context.env`. For JSON events, `errorType`, `errorCode`, `traceId` and `requestId` refer to fields in `context.extra`. Use `context.extra.someField` for other JSON fields retained by the pipeline.
 
-## Filter flat records by context
+## Filter records by context
 
-For records with a top-level `context` object, use a dotted path. Each component starts with a letter or underscore, followed by letters, digits or underscores. The adapter rejects unsafe names such as `constructor` and `__proto__`.
+Use a dotted path under `context` for both flat and rotated records. Each component starts with a letter or underscore, followed by letters, digits or underscores. The adapter rejects unsafe names such as `constructor` and `__proto__`.
 
 | Type | How the final component is recognized | Example |
 | --- | --- | --- |
@@ -72,7 +72,7 @@ All three types accept `==` and `!=`. Numbers also support comparisons and lists
 
 ## Page through results
 
-Use `limit=50&skip=0` for the first 50 matches, then `limit=50&skip=50`. Results are sorted newest first. See the [API examples](console.md#search-the-api) for URL encoding, date ranges and free-text searches.
+Use `limit=50` for the first 50 matches. Send the returned `nextCursor` as `cursor` with the same filters to read the next page. Stop at a null cursor. Results are ordered newest first. Legacy offsets work up to `skip=1000`. See the [API examples](console.md#search-the-api) for URL encoding, date ranges and free-text searches.
 
 ## Validate a filter
 

@@ -4,9 +4,9 @@
 
 ## Write an event
 
-1. A producer posts to `/ingest/{source}`. The Ingestor selects a pipeline by its **source**, checks the producer credential and normalizes each line.
+1. A producer posts to `/ingest/{source}`. The Ingestor selects a pipeline by its **source**, checks the producer credential and normalizes and redacts each line. Send an [idempotency key](../pipelines/configuration.md#event-identity-and-retries) so a producer can safely retry the same event.
 2. The Ingestor publishes the normalized record to the pipeline's subject. The subject must match the stream configuration, for example `logs.demo-api.normalized` matches `logs.>`.
-3. A successful response means JetStream acknowledged the publication. Storage Manager consumes messages in batches and writes them to MongoDB. Allow for this delay when checking [your first log](../install/first-log.md).
+3. A successful response means JetStream acknowledged the publication. Storage Manager consumes messages in batches, checks event identity and writes to MongoDB before acknowledging delivery. Allow for this delay when checking [your first log](../install/first-log.md).
 
 ## Change a pipeline
 
@@ -16,7 +16,7 @@ Each Ingestor periodically fetches the pipeline list from Storage Manager. The d
 
 ## Find a stored record
 
-The browser calls Console Manager at `PUBLIC_CONSOLE_API_URL`. Console Manager authenticates the user, interprets text or [RSQL](../query/rsql.md) filters and reads MongoDB directly. Search and dashboard reports cover different collections. See [Search and reports](../query/console.md) if a record appears in the log table but is missing from a chart.
+The browser calls Console Manager at `PUBLIC_CONSOLE_API_URL`. Console Manager authenticates the user, interprets text or [RSQL](../query/rsql.md) filters and reads MongoDB directly. [Search and reports](../query/console.md) cover the same eligible partitions and apply each user’s pipeline assignments. Check the event time range when searching for a delayed record.
 
 ## Check the system
 

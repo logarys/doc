@@ -6,7 +6,7 @@ on:
     inputs:
       service_ref:
         description: Common branch of the four application repositories
-        default: main
+        default: ''
         type: string
   schedule:
     - cron: '35 3 * * 1'
@@ -17,13 +17,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
       - name: Build and verify the ecosystem
         env:
-          LOGARYS_REF: ${{ inputs.service_ref || (github.ref_name == 'fix/integration-contracts' && 'fix/integration-contracts') || 'main' }}
+          LOGARYS_REF: ${{ inputs.service_ref || '' }}
           LOGARYS_RESULTS_DIR: ${{ runner.temp }}/logarys-results
         run: integration/run.sh
       - uses: actions/upload-artifact@v4

@@ -71,6 +71,7 @@ nav:
       - Overview: architecture/overview.md
       - Service configuration: architecture/containers.md
   - Maintenance:
+      - Upgrade an existing installation: maintenance/upgrade.md
       - Storage and monitoring: maintenance/best-practices.md
       - Documentation releases: maintenance/releases.md
   - Security:

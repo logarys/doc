@@ -1,9 +1,13 @@
 # Search logs and report errors
 
-Open **Logs** to see the newest 100 events. Try `message=contains=timeout`, leave **All levels** selected and click **Search**. Each row shows the timestamp, level, source, message and JSON context. Select a pipeline to narrow the results or click **Reset** to clear the filters and restore the default limit.
+Open **Logs** to see the newest 100 events from the last 24 hours. Choose a preset, **All time** or **Custom range** to change the window. Custom dates use your local time. Click **Search** to refresh the window, **Next** or **Previous** to page through it, and **Reset** to restore the default filters.
 
-!!! tip "Missing errors after choosing a level?"
-    The level selector sends lowercase values such as `error`. The Ingestor normalizes levels to uppercase, and the table displays both forms in uppercase. Keep **All levels** selected and search for `level=in=(ERROR,error)` to cover both cases.
+Try `message=contains=timeout` and choose **Error**. The updated Console Manager matches severity regardless of case, including legacy `error` and normalized `ERROR`. Each row shows the timestamp, level, source, message and JSON context. Regular accounts see only the pipelines assigned to them. Without any assignments a regular account receives an empty list. Administrators can search all pipelines.
+
+!!! note "Upgrading from earlier versions"
+    These instructions require the coordinated changes to the console, storage and UI. The older source revisions and tags below predate these changes. With older versions, leave **All levels** selected and use `level=in=(ERROR,error)`. Legacy reports can omit rotated collections.
+
+Regular readers receive a restricted view. Raw data and unrestricted context fields stay hidden. The same field restrictions apply when filtering searches and reports.
 
 ## Check your version
 
@@ -15,7 +19,7 @@ Open **Logs** to see the newest 100 events. Try `message=contains=timeout`, leav
 | Console Manager tag `0.4.2` | Log searches include daily collections, but only administrators can list pipelines. Other users can still pass a known `pipelineId` to the log API. |
 | Console Manager tag `0.5.0` | This tag predates `0.4.2`. Searches read only the flat `logs` collection and ignore the separate `from` and `to` parameters. |
 
-The examples below use the source revisions from the [Compose guide](../install/docker-compose.md).
+Confirm that the images you use in [Compose](../install/docker-compose.md) include these changes.
 
 ## Search the API
 
@@ -24,7 +28,7 @@ The examples below use the source revisions from the [Compose guide](../install/
 ```bash
 printf 'Authorization: Bearer %s\n' "$TOKEN" |
   curl -fsSG -H @- "$CONSOLE_URL/logs" \
-  --data-urlencode 'filter=level=in=(ERROR,error)' \
+  --data-urlencode 'filter=level==error' \
   --data-urlencode 'q=timeout' \
   --data-urlencode 'limit=25' \
   --data-urlencode 'skip=0'
@@ -53,25 +57,26 @@ printf 'Authorization: Bearer %s\n' "$TOKEN" |
 | `filter`, `language` | Structured expression and query language. The default is [RSQL](rsql.md). |
 | `q` or `search` | Case-insensitive literal text across message, source, host, service and other fields depending on storage format. |
 | `query` | With a separate `filter`, this is the text to find. Otherwise the API detects RSQL using operators such as `==`, `>=` and `=in=`. A lone `>` or `<` does not trigger detection. Use `filter` for explicit RSQL and `q` for literal text. |
-| `pipelineId` | Pipeline ID. For daily collections this can also match the stored or normalized source. |
-| `level` | Exact, case-sensitive level. |
-| `from`, `to` | ISO 8601 timestamps. The start is inclusive and the end is exclusive. Supply both bounds for a date range. |
-| `limit`, `skip` | Return 1–1,000 items (default 100), skipping an initial number of matches (default 0). |
+| `pipelineId` | Exact pipeline ID within your permissions. A source label never grants access. |
+| `level` | Exact, case-insensitive level. |
+| `from`, `to` | ISO 8601 timestamps. The start is inclusive and the end is exclusive. Either bound can be omitted. |
+| `limit`, `skip` | Return 1–1,000 items (default 100), skipping 0–1,000 matches (default 0). |
+| `cursor` | Pass the previous response’s `nextCursor` unchanged, with the same filters and no offset. |
 
-The response contains `items` sorted by descending timestamp. Each includes a formatted `humanMessage`. The `count` is the number of items on this page. For the next 25 results set `skip=25`, then `skip=50`. The API ignores `page` and `sort`. New arrivals can shift offsets, so keep the same time range when paging.
+The response contains `items` sorted by event timestamp, newest first. Each includes a formatted `humanMessage`. The `count` is the number of items on this page. Stop when `nextCursor` is null. A cursor resumes after the last result using the partition, receipt time and document ID to break ties. It does not freeze writes or retention. The API ignores `page` and `sort`.
 
 ### When a search misses events
 
-1. Check that the Console Manager and Storage Manager use the same MongoDB database. Searches cover `logs` and `logs_YYYY_MM_DD`. To keep new events visible, use the `logs` prefix and daily rotation. Hourly, weekly, monthly and custom collection names fall outside this search.
-2. Check both dates. With only one bound, the console searches just that UTC day's rotated collection plus `logs`. Storage Manager rotates on receipt by default, while the search filters by event time. For late arrivals, expand the range to include both dates.
-3. Start with a distinctive phrase in `q`, then add filters one at a time. See [field mapping](rsql.md#choose-a-field) for differences between flat and daily records.
+1. Check your pipeline assignments and the pipeline ID stored on the event. An event without an ID is visible only to administrators.
+2. Check that the Console Manager and Storage Manager use the same MongoDB database. Searches cover `logs` and hourly, daily, weekly and monthly partitions. Keep the storage registry intact for custom prefixes.
+3. Filter on the event date, even for messages received on a later day. Storage Manager records event bounds before insertion on new partitions. Collections without reliable bounds remain searchable.
+4. Start with a distinctive phrase in `q`, then add filters one at a time. See [field mapping](rsql.md#choose-a-field). If a query times out, narrow the date range. Search and report queries have an eight-second budget.
 
 ## Error reports
 
 The **Dashboard** shows an overview. Use the following Console Manager API routes for aggregate counts.
 
-!!! warning "Report coverage"
-    Reports read only the flat `logs` collection and count the lowercase levels `error` and `critical`. A deployment using daily collections can return empty reports even when **Logs** shows errors. Use the log search to investigate those events.
+Reports combine legacy and rotated partitions and count `error` and `critical` events regardless of case. They use the same permissions, filters and event dates as log searches. A missing grouping field contributes to the null group.
 
 | GET route | Result |
 | --- | --- |
@@ -80,7 +85,7 @@ The **Dashboard** shows an overview. Use the following Console Manager API route
 | `/reports/errors/by-source` | Count by source |
 | `/reports/errors/progression` | Count per UTC hour by default, or per UTC day with `groupBy=day` |
 
-All four accept `filter`, `language`, `from` and `to`. **Both report time bounds are inclusive.** Grouped reports return an array of `value` and `count` pairs, highest count first. Progression returns `date` and `count` pairs in chronological order.
+All four accept `filter`, `language`, `pipelineId`, `level`, `from` and `to`. The start is inclusive and the end exclusive. Reports with more than 10,000 groups return HTTP 422. Narrow the date range and try again. Grouped reports return an array of `value` and `count` pairs, highest count first. Progression returns `date` and `count` pairs in chronological order.
 
 ```bash
 printf 'Authorization: Bearer %s\n' "$TOKEN" |
@@ -88,16 +93,11 @@ printf 'Authorization: Bearer %s\n' "$TOKEN" |
   --data-urlencode 'groupBy=day' \
   --data-urlencode 'filter=service==checkout' \
   --data-urlencode 'from=2026-04-01T00:00:00Z' \
-  --data-urlencode 'to=2026-04-30T23:59:59.999Z'
+  --data-urlencode 'to=2026-05-01T00:00:00Z'
 ```
 
 ## Manage query adapters
 
 Administrators can inspect `GET /query-adapters` to see registered language and target pairs. The console registers RSQL for MongoDB at startup. Use [query conversion](rsql.md#validate-a-filter) to test a pair before running searches.
 
-| Admin route | Required input |
-| --- | --- |
-| `POST /query-adapters/load` | `packageName` for a package already installed in the Console Manager runtime. |
-| `POST /query-adapters/install` | `gitUrl` and optionally `branch` (default `main`). The server clones the repository, runs `npm ci --omit=dev` and `npm run build`, then imports `dist/index.js`. |
-
-Only load reviewed code. These operations execute code in the Console Manager process or its build environment. The module must export `createAdapter()`. Git installation requires Git, npm and a writable `QUERY_ADAPTERS_DIR` (default `/var/lib/logarys/query-adapters`). Restrict the comma-separated `QUERY_ADAPTER_ALLOWED_GIT_PREFIXES` (default `https://github.com/logarys/`) to trusted repositories. Registration is local to one process. Check each replica and reload custom adapters after restarts.
+Runtime adapter installation and loading have been retired. Administrator requests to `POST /query-adapters/load` or `POST /query-adapters/install` return HTTP 410. Review the adapter, lock its dependencies and register it in the console build. Deploy the same image to every replica.

@@ -1,6 +1,6 @@
 # Send and find your first log
 
-Use this check on a new [Compose installation](docker-compose.md) or the [Kubernetes example](kubernetes.md) with its port forwards running. You will create one pipeline, send one event and verify it reached MongoDB. Use Bash, curl and jq in the directory containing the generated `.env`.
+Use this check on a new [Compose installation](docker-compose.md) or the [Kubernetes example](kubernetes.md) with its port forwards running. You will create one pipeline, send one event and verify it reached MongoDB. Use Bash, curl, OpenSSL and jq in the directory containing the generated `.env`.
 
 ## 1. Sign in
 
@@ -29,7 +29,7 @@ printf '%s' "$PIPELINE_TOKEN" | jq -Rs '{
   publish: {subject: "logs.demo-api.normalized"},
   security: {mode: "header", token: .}
 }' | curl -fsS "$CONSOLE_URL/pipelines" \
-  -H "Authorization: Bearer $TOKEN" \
+  -H @<(printf 'Authorization: Bearer %s\n' "$TOKEN") \
   -H 'Content-Type: application/json' --data-binary @- |
   jq '{id, source, enabled}'
 ```
@@ -38,16 +38,20 @@ Check for `enabled: true`. Wait one refresh interval for the Ingestor to load th
 
 ## 3. Publish one event
 
+Generate a fresh key for this event. If the response is lost, repeat only the `curl` command with the **same key and payload**.
+
 ```bash
+EVENT_KEY=$(openssl rand -hex 16)
 curl -fsS "$INGESTOR_URL/ingest/demo-api" \
-  -H "x-token: $PIPELINE_TOKEN" \
+  -H "Idempotency-Key: $EVENT_KEY" \
+  -H @<(printf 'x-token: %s\n' "$PIPELINE_TOKEN") \
   -H 'Content-Type: application/json' \
   -d '{"raw":"ERROR Checkout timeout"}' |
   jq '{accepted, pipelineId, subject, level: .normalizedLog.level,
        message: .normalizedLog.message}'
 ```
 
-The regular expression captures the first word as the level and the rest of the line as the message. Expect this projection of the response.
+The response includes a pipeline-scoped `eventId`. The regular expression captures the first word as the level and the rest of the line as the message. Expect this projection of the response.
 
 ```json
 {
@@ -65,18 +69,28 @@ The regular expression captures the first word as the level and the rest of the 
 
 ```bash
 curl -fsSG "$CONSOLE_URL/logs" \
-  -H "Authorization: Bearer $TOKEN" \
+  -H @<(printf 'Authorization: Bearer %s\n' "$TOKEN") \
   --data-urlencode 'pipelineId=demo-errors' \
   --data-urlencode 'filter=level==ERROR;message=contains=timeout' \
   --data-urlencode 'limit=10' |
   jq '.items[] | {pipelineId, level, message}'
 ```
 
+On a fresh demo pipeline, repeat the publish request with the original key, then repeat the search. Expect one matching event. Check the [error report API](../query/console.md) for the same time range. See [identity and retries](../pipelines/configuration.md#event-identity-and-retries) before testing a batch.
+
 | Symptom | What to check |
 |---|---|
 | `401` or `403` when creating the pipeline | Check the console token and the account's administrator flag. |
 | `409` when sending the event | Check the source in the URL, the enabled flag, and the [refresh interval](../pipelines/configuration.md#configuration-loading-model). |
 | `401` or `403` during ingestion | Send the producer's `x-token` header, separate from the console JWT and Ingestor management token. |
-| Event accepted but no rows appear | Retry the search, then check the [consumer and MongoDB writes](../maintenance/best-practices.md). Verify that the search uses the pipeline ID and the correct case for the level. |
+| Event accepted but no rows appear | Retry the search, then check the [consumer and MongoDB writes](../maintenance/best-practices.md). Verify the pipeline ID, account scope and time range. |
 
-When finished, run `unset TOKEN PIPELINE_TOKEN`. To stop the demo pipeline, disable it in [Pipelines](../pipelines/ui-access.md). Continue with [JSON and Loki inputs](../pipelines/configuration.md) or the [RSQL reference](../query/rsql.md).
+When finished, revoke the API session and clear the shell variables.
+
+```bash
+printf 'Authorization: Bearer %s\n' "$TOKEN" |
+  curl -fsS -X POST -H @- "$CONSOLE_URL/auth/logout"
+unset TOKEN PIPELINE_TOKEN EVENT_KEY
+```
+
+To stop the demo pipeline, disable it in [Pipelines](../pipelines/ui-access.md). Continue with [JSON and Loki inputs](../pipelines/configuration.md) or the [RSQL reference](../query/rsql.md).

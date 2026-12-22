@@ -84,6 +84,7 @@ hide:
 
 ## Working with an existing installation
 
+- [Upgrade an existing installation](maintenance/upgrade.md)
 - [Set up user accounts and check permissions](security/user-management.md)
 - [Search logs and read reports](query/console.md) or [look up RSQL operators](query/rsql.md)
 - [Check ingestion, indexes and retention](maintenance/best-practices.md)

@@ -17,7 +17,11 @@ const marker='audit-regex-'+JSON.parse(fs.readFileSync('results/integration.json
   await page.locator('input[type=password]').fill(env.ADMIN_PASSWORD);
   await page.getByRole('button',{name:'Login',exact:true}).click();
   await page.waitForURL('**/admin/users');
-  record('Browser login and admin redirect',true);
+  await page.reload();
+  await page.getByText('Allowed pipeline IDs').first().waitFor();
+  const exposed=await page.evaluate(()=>Boolean(localStorage.getItem('logarys_token')) || document.cookie.includes('logarys_session='));
+  if(exposed) throw new Error('JavaScript-readable session');
+  record('Browser login, admin redirect and HttpOnly session restore',true);
   await page.goto('http://127.0.0.1:18380/logs');
   await page.getByPlaceholder('Search message or source').fill(process.env.BROWSER_RSQL ? 'message=contains='+marker : marker);
   await page.getByRole('button',{name:'Search',exact:true}).click();
@@ -25,6 +29,11 @@ const marker='audit-regex-'+JSON.parse(fs.readFileSync('results/integration.json
   await page.locator('td').getByText(marker,{exact:true}).first().waitFor({state:'visible'});
   record('Browser log search displays real ingested event',true);
   await page.screenshot({path:'results/browser-search.png'});
+  await page.getByRole('button',{name:'Logout', exact:true}).click();
+  await page.waitForURL('**/login');
+  await page.reload();
+  await page.locator('input[type=email]').waitFor();
+  record('Browser logout and reload',true);
   record('Browser JS errors',errors.length===0,'count='+errors.length); if(errors.length)process.exitCode=1;
  } catch(e) {record('Browser flow',false,e.name); process.exitCode=1;}
  finally {if(browser)await browser.close();fs.writeFileSync('results/browser.json',JSON.stringify(rows,null,2));}
