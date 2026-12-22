@@ -2,7 +2,7 @@ replicaCount: 2
 
 image:
   repository: containers.locafire.shop/small-project/logarys-docs
-  tag: '0.2.1'
+  tag: '0.3.3'
   pullPolicy: IfNotPresent
 
 imagePullSecrets:

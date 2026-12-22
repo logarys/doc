@@ -1,6 +1,6 @@
 # Upgrade an existing installation
 
-Use this checklist when moving from an older release to the coordinated UI, Console Manager, Ingestor and Storage Manager changes. The `fix/audit-20261222` branches are a preview until released. Build the [matching commits](../install/docker-compose.md#which-versions-are-used) from the same documentation revision. Pin their image digests together. A moving tag can select an incompatible API or UI.
+Use this checklist when moving from an older release to the coordinated UI, Console Manager, Ingestor and Storage Manager changes. The coordinated versions are Storage Manager 0.3.1, Ingestor 0.4.1, Console Manager 0.5.1 and UI 0.9.6. Build the [matching commits](../install/docker-compose.md#which-versions-are-used) from the same documentation revision. Pin their image digests together. A moving tag can select an incompatible API or UI.
 
 ## Prepare a restore point
 
