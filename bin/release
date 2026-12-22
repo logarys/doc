@@ -245,4 +245,8 @@ TAG_CREATED=true
 git push "$GIT_REMOTE" "$TAG_NAME"
 
 trap - EXIT
-printf 'Release %s completed and deployed.\n' "$NEXT_VERSION"
+if [[ "$skip_deploy" == true ]]; then
+  printf 'Release %s published without deployment.\n' "$NEXT_VERSION"
+else
+  printf 'Release %s completed and deployed.\n' "$NEXT_VERSION"
+fi

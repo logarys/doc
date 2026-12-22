@@ -27,18 +27,23 @@ declare -A revisions=(
   [logarys-ingestor]=f83c061cb4bc0bc41e7d35410fceb654e330ad75
   [ui]=30afdc889164029b216af8f043c46d3348c1ba0c
 )
-for repo in ui logarys-console-manager logarys-storage-manager logarys-ingestor; do
-  git init --quiet "src/$repo"
-  git -C "src/$repo" remote add origin "https://github.com/logarys/$repo.git"
-  git -C "src/$repo" fetch --quiet --depth=1 --no-tags origin "${LOGARYS_REF:-${revisions[$repo]}}"
-  git -C "src/$repo" checkout --quiet --detach FETCH_HEAD
-  git -C "src/$repo" rev-parse HEAD
-done
-if [ -n "${LOGARYS_OVERRIDE_REPO:-}" ]; then
-  case "$LOGARYS_OVERRIDE_REPO" in ui|logarys-console-manager|logarys-storage-manager|logarys-ingestor) ;; *) exit 2;; esac
-  git -C "src/$LOGARYS_OVERRIDE_REPO" fetch --quiet --depth=1 --no-tags origin "$LOGARYS_OVERRIDE_SHA"
-  git -C "src/$LOGARYS_OVERRIDE_REPO" checkout --quiet --detach FETCH_HEAD
-fi
+# Docker preserves source modes. Non-root runtime users must be able to
+# read copied files. Keep the work directory private and secrets at 0600.
+(
+  umask 022
+  for repo in ui logarys-console-manager logarys-storage-manager logarys-ingestor; do
+    git init --quiet "src/$repo"
+    git -C "src/$repo" remote add origin "https://github.com/logarys/$repo.git"
+    git -C "src/$repo" fetch --quiet --depth=1 --no-tags origin "${LOGARYS_REF:-${revisions[$repo]}}"
+    git -C "src/$repo" checkout --quiet --detach FETCH_HEAD
+    git -C "src/$repo" rev-parse HEAD
+  done
+  if [ -n "${LOGARYS_OVERRIDE_REPO:-}" ]; then
+    case "$LOGARYS_OVERRIDE_REPO" in ui|logarys-console-manager|logarys-storage-manager|logarys-ingestor) ;; *) exit 2;; esac
+    git -C "src/$LOGARYS_OVERRIDE_REPO" fetch --quiet --depth=1 --no-tags origin "$LOGARYS_OVERRIDE_SHA"
+    git -C "src/$LOGARYS_OVERRIDE_REPO" checkout --quiet --detach FETCH_HEAD
+  fi
+)
 for key in ADMIN_PASSWORD JWT_SECRET API_TOKEN INGESTOR_TOKEN PIPELINE_TOKEN MARKER_TOKEN METRICS_TOKEN; do
   printf '%s=%s\n' "$key" "$(openssl rand -hex 32)"
 done > .env
